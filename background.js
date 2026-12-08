@@ -80,11 +80,13 @@ function resolveUrl(itemUrl, data, query) {
 
 let _jikanQueue = Promise.resolve();
 let _imdbQueue = Promise.resolve();
+let _goodreadsQueue = Promise.resolve();
 
 async function _rateLimitedFetch(url) {
     const isJikan = url.includes('api.jikan.moe');
+    const isGoodreads = url.includes('goodreads.com');
     const minGap = isJikan ? 1100 : 500;
-    const prev = isJikan ? _jikanQueue : _imdbQueue;
+    const prev = isJikan ? _jikanQueue : (isGoodreads ? _goodreadsQueue : _imdbQueue);
 
     const next = (async () => {
         await prev;
@@ -107,6 +109,7 @@ async function _rateLimitedFetch(url) {
     })();
 
     if (isJikan) _jikanQueue = next;
+    else if (isGoodreads) _goodreadsQueue = next;
     else _imdbQueue = next;
 
     return next;
@@ -115,6 +118,18 @@ async function _rateLimitedFetch(url) {
 browser.runtime.onMessage.addListener((msg, sender) => {
     if (msg.type === "apiFetch") {
         return _rateLimitedFetch(msg.url);
+    }
+    if (msg.type === "resolveGoodreads") {
+        return resolveGoodreads(msg.title);
+    }
+    if (msg.type === "quick-open-goodreads") {
+        return (async () => {
+            const target = await resolveGoodreads(msg.title);
+            const url = target ||
+                `https://www.goodreads.com/search?q=${encodeURIComponent(msg.title)}`;
+            await browser.tabs.create({ url });
+            return target;
+        })();
     }
 });
 
@@ -168,6 +183,41 @@ async function imdbSearchTitle(title, year) {
         }
     } catch {}
     return null;
+}
+
+function isGoodreadsUrl(url) {
+    try {
+        const probe = String(url || "")
+            .replace(/\{query\}/g, "test")
+            .replace(/\{title\}/g, "test")
+            .replace(/\{year\}/g, "2000");
+        return /(^|\.)goodreads\.com$/i.test(new URL(probe).hostname);
+    } catch {
+        return false;
+    }
+}
+
+function isGoodreadsBookUrl(url) {
+    try {
+        return /^\/book\/show\//.test(new URL(url).pathname);
+    } catch {
+        return false;
+    }
+}
+
+async function resolveGoodreads(title) {
+    const query = String(title || "").trim();
+    if (!query) return null;
+    try {
+        const json = await _rateLimitedFetch(
+            `https://www.goodreads.com/book/auto_complete?format=json&q=${encodeURIComponent(query)}`
+        );
+        const items = Array.isArray(json) ? json : (Array.isArray(json?.results) ? json.results : []);
+        const hit = items.find(item => item && item.bookUrl);
+        return hit ? new URL(hit.bookUrl, "https://www.goodreads.com").toString() : null;
+    } catch {
+        return null;
+    }
 }
 
 function normalizeAddonDomain(domain) {
@@ -280,6 +330,8 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
         const isImdbUrl = (item.url || "").toLowerCase().includes("imdb.com");
         const malMode = item.malApiMode || "none";
         const imdbMode = item.imdbApiMode || "none";
+        const fallbackUrl = resolveUrl(item.url, data, query);
+        const isGrUrl = isGoodreadsUrl(fallbackUrl) && !isGoodreadsBookUrl(fallbackUrl);
 
         let resolvedUrl = null;
 
@@ -287,13 +339,14 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
             resolvedUrl = await jikanSearchAnime(rawText);
         } else if (isImdbUrl && (imdbMode === "always" || imdbMode === "split")) {
             resolvedUrl = await imdbSearchTitle(rawText, null);
+        } else if (isGrUrl && data.grQuickLink !== false) {
+            resolvedUrl = await resolveGoodreads(rawText);
         }
 
         if (resolvedUrl) {
             browser.tabs.create({ url: resolvedUrl });
-        } else {
-            const url = resolveUrl(item.url, data, query);
-            if (url) browser.tabs.create({ url });
+        } else if (fallbackUrl) {
+            browser.tabs.create({ url: fallbackUrl });
         }
     });
 });

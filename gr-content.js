@@ -102,7 +102,8 @@
         return R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
-            searchTitleMode: d.searchTitleModeGR === 'original' ? 'original' : 'edition'
+            searchTitleMode: d.searchTitleModeGR === 'original' ? 'original' : 'edition',
+            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true
         }));
     }
 

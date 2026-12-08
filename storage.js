@@ -108,6 +108,7 @@ function _extractDomains(state) {
         imdbButtonLabel: state.imdbButtonLabel,
         malButtonLabel: state.malButtonLabel,
         malQuickLink: state.malQuickLink,
+        grQuickLink: state.grQuickLink,
         searchTitleMode: state.searchTitleMode,
         searchTitleModeGR: state.searchTitleModeGR,
         grSubtleBorder: state.grSubtleBorder
