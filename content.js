@@ -59,7 +59,8 @@
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
             malQuickLink: typeof d.malQuickLink === 'boolean' ? d.malQuickLink : true,
-            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true
+            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true,
+            grSeriesLink: typeof d.grSeriesLink === 'boolean' ? d.grSeriesLink : true
         }));
     }
 

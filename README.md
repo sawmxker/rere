@@ -37,7 +37,7 @@ It adds a quick search button directly to movie, TV show, anime, manga, and book
 - Collapsible sections for cleaner settings layout
 - Firefox Sync support
 - MAL Quick Link (Jikan API) — get direct MAL page links from other sites
-- Goodreads Quick Link (autocomplete) — open the first matching book page directly
+- Goodreads Quick Link (autocomplete) — open the first matching book page, or its series page
 - MAL dark mode support
 - Minimalistic and unobtrusive interface
 

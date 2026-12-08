@@ -109,6 +109,7 @@ function _extractDomains(state) {
         malButtonLabel: state.malButtonLabel,
         malQuickLink: state.malQuickLink,
         grQuickLink: state.grQuickLink,
+        grSeriesLink: state.grSeriesLink,
         searchTitleMode: state.searchTitleMode,
         searchTitleModeGR: state.searchTitleModeGR,
         grSubtleBorder: state.grSubtleBorder

@@ -103,7 +103,8 @@
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
             searchTitleMode: d.searchTitleModeGR === 'original' ? 'original' : 'edition',
-            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true
+            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true,
+            grSeriesLink: typeof d.grSeriesLink === 'boolean' ? d.grSeriesLink : true
         }));
     }
 

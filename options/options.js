@@ -664,6 +664,7 @@
         setChecked("contextMenuToggle", state.contextMenuEnabled);
         setChecked("malQuickLinkToggle", state.malQuickLink);
         setChecked("grQuickLinkToggle", state.grQuickLink);
+        setChecked("grSeriesLinkToggle", state.grSeriesLink);
         setVal("imdbButtonLabelSelect", state.imdbButtonLabel);
         setVal("malButtonLabelSelect", state.malButtonLabel);
         renderAddons();
@@ -1687,6 +1688,7 @@
         bindToggle("contextMenuToggle", "contextMenuEnabled");
         bindToggle("malQuickLinkToggle", "malQuickLink");
         bindToggle("grQuickLinkToggle", "grQuickLink");
+        bindToggle("grSeriesLinkToggle", "grSeriesLink");
         bindSelect("imdbButtonLabelSelect", "imdbButtonLabel");
         bindSelect("malButtonLabelSelect", "malButtonLabel");
 
