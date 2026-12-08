@@ -663,6 +663,7 @@
         setChecked("grSubtleBorderToggle", state.grSubtleBorder);
         setChecked("contextMenuToggle", state.contextMenuEnabled);
         setChecked("malQuickLinkToggle", state.malQuickLink);
+        setChecked("grQuickLinkToggle", state.grQuickLink);
         setVal("imdbButtonLabelSelect", state.imdbButtonLabel);
         setVal("malButtonLabelSelect", state.malButtonLabel);
         renderAddons();
@@ -1685,6 +1686,7 @@
         bindToggle("grSubtleBorderToggle", "grSubtleBorder");
         bindToggle("contextMenuToggle", "contextMenuEnabled");
         bindToggle("malQuickLinkToggle", "malQuickLink");
+        bindToggle("grQuickLinkToggle", "grQuickLink");
         bindSelect("imdbButtonLabelSelect", "imdbButtonLabel");
         bindSelect("malButtonLabelSelect", "malButtonLabel");
 

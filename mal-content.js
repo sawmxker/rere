@@ -105,7 +105,8 @@
         const res = R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
-            searchTitleMode: d.searchTitleMode === 'english' ? 'english' : 'original'
+            searchTitleMode: d.searchTitleMode === 'english' ? 'english' : 'original',
+            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true
         }));
         return res;
     }

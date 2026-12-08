@@ -203,6 +203,45 @@ window.__RERESHARED__ = (function () {
         return url;
     }
 
+    function isGoodreadsUrl(url) {
+        try {
+            const probe = String(url || '')
+                .replace(/\{query\}/g, 'test')
+                .replace(/\{title\}/g, 'test')
+                .replace(/\{year\}/g, '2000');
+            return /(^|\.)goodreads\.com$/i.test(new URL(probe).hostname);
+        } catch {
+            return false;
+        }
+    }
+
+    function isGoodreadsBookUrl(url) {
+        try {
+            return /^\/book\/show\//.test(new URL(url).pathname);
+        } catch {
+            return false;
+        }
+    }
+
+    async function grSearchTitle(title) {
+        try {
+            const url = await browser.runtime.sendMessage({
+                type: "resolveGoodreads",
+                title
+            });
+            return url || null;
+        } catch {
+            return null;
+        }
+    }
+
+    async function _grSearchCached(title, cache) {
+        if (cache[title] !== undefined) return cache[title];
+        const url = await grSearchTitle(title);
+        cache[title] = url;
+        return url;
+    }
+
     function createIconBtn(svgPath, title, url, theme) {
         if (!url) return null;
         const t = theme || {};
@@ -304,6 +343,7 @@ window.__RERESHARED__ = (function () {
         const items = [];
         const apiTasks = [];
         const apiCache = {};
+        const grCache = {};
         let hasApiItem = false;
 
         function processItem(rawItem) {
@@ -335,6 +375,14 @@ window.__RERESHARED__ = (function () {
                         else if (apiField === 'malApiMode') normalItem.malApiUrl = url;
                         else normalItem.imdbApiUrl = url;
                     }
+                }));
+            }
+
+            const shouldResolveGoodreads = settings.grQuickLink !== false &&
+                isGoodreadsUrl(normalItem.url) && !isGoodreadsBookUrl(normalItem.url);
+            if (shouldResolveGoodreads) {
+                apiTasks.push(_grSearchCached(title, grCache).then(url => {
+                    if (url) normalItem.url = url;
                 }));
             }
         }
@@ -549,6 +597,10 @@ window.__RERESHARED__ = (function () {
         _jikanSearchCached,
         imdbSearchTitle,
         _imdbSearchCached,
+        isGoodreadsUrl,
+        isGoodreadsBookUrl,
+        grSearchTitle,
+        _grSearchCached,
         createIconBtn,
         createMenuLink,
         getMenuItems,
