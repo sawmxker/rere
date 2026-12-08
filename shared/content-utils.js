@@ -223,11 +223,20 @@ window.__RERESHARED__ = (function () {
         }
     }
 
-    async function grSearchTitle(title) {
+    function isGoodreadsSeriesUrl(url) {
+        try {
+            return /^\/series\//.test(new URL(url).pathname);
+        } catch {
+            return false;
+        }
+    }
+
+    async function grSearchTitle(title, preferSeries) {
         try {
             const url = await browser.runtime.sendMessage({
                 type: "resolveGoodreads",
-                title
+                title,
+                preferSeries: preferSeries === true
             });
             return url || null;
         } catch {
@@ -235,10 +244,11 @@ window.__RERESHARED__ = (function () {
         }
     }
 
-    async function _grSearchCached(title, cache) {
-        if (cache[title] !== undefined) return cache[title];
-        const url = await grSearchTitle(title);
-        cache[title] = url;
+    async function _grSearchCached(title, cache, preferSeries) {
+        const cacheKey = (preferSeries ? "s:" : "b:") + title;
+        if (cache[cacheKey] !== undefined) return cache[cacheKey];
+        const url = await grSearchTitle(title, preferSeries);
+        cache[cacheKey] = url;
         return url;
     }
 
@@ -379,9 +389,11 @@ window.__RERESHARED__ = (function () {
             }
 
             const shouldResolveGoodreads = settings.grQuickLink !== false &&
-                isGoodreadsUrl(normalItem.url) && !isGoodreadsBookUrl(normalItem.url);
+                isGoodreadsUrl(normalItem.url) &&
+                !isGoodreadsBookUrl(normalItem.url) &&
+                !isGoodreadsSeriesUrl(normalItem.url);
             if (shouldResolveGoodreads) {
-                apiTasks.push(_grSearchCached(title, grCache).then(url => {
+                apiTasks.push(_grSearchCached(title, grCache, settings.grSeriesLink === true).then(url => {
                     if (url) normalItem.url = url;
                 }));
             }
@@ -599,6 +611,7 @@ window.__RERESHARED__ = (function () {
         _imdbSearchCached,
         isGoodreadsUrl,
         isGoodreadsBookUrl,
+        isGoodreadsSeriesUrl,
         grSearchTitle,
         _grSearchCached,
         createIconBtn,

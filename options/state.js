@@ -84,6 +84,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             malButtonLabel: "reresearch",
             malQuickLink: true,
             grQuickLink: true,
+            grSeriesLink: true,
             searchTitleMode: "original",
             searchTitleModeGR: "edition",
             grSubtleBorder: false,
@@ -385,6 +386,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         if (raw.malButtonLabel === "search" || raw.malButtonLabel === "reresearch") next.malButtonLabel = raw.malButtonLabel;
         if (typeof raw.malQuickLink === "boolean") next.malQuickLink = raw.malQuickLink;
         if (typeof raw.grQuickLink === "boolean") next.grQuickLink = raw.grQuickLink;
+        if (typeof raw.grSeriesLink === "boolean") next.grSeriesLink = raw.grSeriesLink;
         if (raw.searchTitleMode === "original" || raw.searchTitleMode === "english") next.searchTitleMode = raw.searchTitleMode;
         if (raw.searchTitleModeGR === "edition" || raw.searchTitleModeGR === "original") next.searchTitleModeGR = raw.searchTitleModeGR;
         next.addons = Array.isArray(raw.addons) ? raw.addons.map(normalizeAddon).filter(a => a.domain) : [];
@@ -474,6 +476,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             malButtonLabel: state.malButtonLabel,
             malQuickLink: state.malQuickLink,
             grQuickLink: state.grQuickLink,
+            grSeriesLink: state.grSeriesLink,
             searchTitleMode: state.searchTitleMode,
             searchTitleModeGR: state.searchTitleModeGR,
             grSubtleBorder: state.grSubtleBorder,

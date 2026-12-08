@@ -82,7 +82,11 @@ let _jikanQueue = Promise.resolve();
 let _imdbQueue = Promise.resolve();
 let _goodreadsQueue = Promise.resolve();
 
-async function _rateLimitedFetch(url) {
+const _grBookCache = new Map();
+const _grSeriesCache = new Map();
+const GR_CACHE_TTL = 5 * 60 * 1000;
+
+async function _rateLimitedFetch(url, responseType = "json") {
     const isJikan = url.includes('api.jikan.moe');
     const isGoodreads = url.includes('goodreads.com');
     const minGap = isJikan ? 1100 : 500;
@@ -100,7 +104,7 @@ async function _rateLimitedFetch(url) {
                     continue;
                 }
                 if (!res.ok) return null;
-                return await res.json();
+                return responseType === "text" ? await res.text() : await res.json();
             } catch {
                 await new Promise(r => setTimeout(r, (1 << attempt) * 1000));
             }
@@ -120,11 +124,11 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         return _rateLimitedFetch(msg.url);
     }
     if (msg.type === "resolveGoodreads") {
-        return resolveGoodreads(msg.title);
+        return resolveGoodreads(msg.title, { preferSeries: msg.preferSeries === true });
     }
     if (msg.type === "quick-open-goodreads") {
         return (async () => {
-            const target = await resolveGoodreads(msg.title);
+            const target = await resolveGoodreads(msg.title, { preferSeries: msg.preferSeries === true });
             const url = target ||
                 `https://www.goodreads.com/search?q=${encodeURIComponent(msg.title)}`;
             await browser.tabs.create({ url });
@@ -205,16 +209,92 @@ function isGoodreadsBookUrl(url) {
     }
 }
 
-async function resolveGoodreads(title) {
+function isGoodreadsSeriesUrl(url) {
+    try {
+        return /^\/series\//.test(new URL(url).pathname);
+    } catch {
+        return false;
+    }
+}
+
+async function resolveGoodreads(title, options = {}) {
     const query = String(title || "").trim();
     if (!query) return null;
+
+    let bookUrl = _grCacheGet(_grBookCache, query);
+    if (bookUrl === undefined) {
+        bookUrl = await grSearchBook(query);
+        _grCacheSet(_grBookCache, query, bookUrl);
+    }
+    if (!bookUrl) return null;
+
+    if (!options.preferSeries) return bookUrl;
+
+    const cachedSeries = _grCacheGet(_grSeriesCache, bookUrl);
+    if (cachedSeries !== undefined) return cachedSeries || bookUrl;
+
+    const seriesUrl = await findGoodreadsSeries(bookUrl);
+    _grCacheSet(_grSeriesCache, bookUrl, seriesUrl);
+    return seriesUrl || bookUrl;
+}
+
+function _grCacheGet(map, key) {
+    const entry = map.get(key);
+    if (!entry) return undefined;
+    if (Date.now() - entry.time > GR_CACHE_TTL) {
+        map.delete(key);
+        return undefined;
+    }
+    return entry.value;
+}
+
+function _grCacheSet(map, key, value) {
+    map.set(key, { value, time: Date.now() });
+    return value;
+}
+
+async function grSearchBook(title) {
     try {
         const json = await _rateLimitedFetch(
-            `https://www.goodreads.com/book/auto_complete?format=json&q=${encodeURIComponent(query)}`
+            `https://www.goodreads.com/book/auto_complete?format=json&q=${encodeURIComponent(title)}`
         );
         const items = Array.isArray(json) ? json : (Array.isArray(json?.results) ? json.results : []);
         const hit = items.find(item => item && item.bookUrl);
         return hit ? new URL(hit.bookUrl, "https://www.goodreads.com").toString() : null;
+    } catch {
+        return null;
+    }
+}
+
+function extractGoodreadsSeriesUrl(html) {
+    if (!html) return null;
+
+    // Prefer Apollo state: bookSeries -> Series ref -> Series.webUrl.
+    const refMatch = html.match(/"bookSeries":\[\{[\s\S]*?"series":\{"__ref":"(Series:[^"]+)"\}/);
+    if (refMatch) {
+        const ref = refMatch[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const seriesMatch = html.match(new RegExp(
+            '"' + ref + '":\\{[\\s\\S]*?"webUrl":"(https:\\/\\/www\\.goodreads\\.com\\/series\\/[^"]+)"'
+        ));
+        if (seriesMatch) return seriesMatch[1].replace(/\\\//g, "/");
+    }
+
+    // Fallback: the "Book N in the ... series" link in the page header.
+    const anchor = html.match(/href="([^"]*\/series\/\d+[^"]*)"[^>]*aria-label="Book [^"]*series"/i)
+        || html.match(/aria-label="Book [^"]*series"[^>]*href="([^"]*\/series\/\d+[^"]*)"/i);
+    if (anchor) {
+        try {
+            return new URL(anchor[1], "https://www.goodreads.com").toString();
+        } catch {}
+    }
+
+    return null;
+}
+
+async function findGoodreadsSeries(bookUrl) {
+    try {
+        const html = await _rateLimitedFetch(bookUrl, "text");
+        return extractGoodreadsSeriesUrl(html);
     } catch {
         return null;
     }
@@ -331,7 +411,8 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
         const malMode = item.malApiMode || "none";
         const imdbMode = item.imdbApiMode || "none";
         const fallbackUrl = resolveUrl(item.url, data, query);
-        const isGrUrl = isGoodreadsUrl(fallbackUrl) && !isGoodreadsBookUrl(fallbackUrl);
+        const isGrUrl = isGoodreadsUrl(fallbackUrl) &&
+            !isGoodreadsBookUrl(fallbackUrl) && !isGoodreadsSeriesUrl(fallbackUrl);
 
         let resolvedUrl = null;
 
@@ -340,7 +421,7 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
         } else if (isImdbUrl && (imdbMode === "always" || imdbMode === "split")) {
             resolvedUrl = await imdbSearchTitle(rawText, null);
         } else if (isGrUrl && data.grQuickLink !== false) {
-            resolvedUrl = await resolveGoodreads(rawText);
+            resolvedUrl = await resolveGoodreads(rawText, { preferSeries: data.grSeriesLink === true });
         }
 
         if (resolvedUrl) {

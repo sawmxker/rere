@@ -106,7 +106,8 @@
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
             searchTitleMode: d.searchTitleMode === 'english' ? 'english' : 'original',
-            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true
+            grQuickLink: typeof d.grQuickLink === 'boolean' ? d.grQuickLink : true,
+            grSeriesLink: typeof d.grSeriesLink === 'boolean' ? d.grSeriesLink : true
         }));
         return res;
     }
