@@ -244,10 +244,36 @@ window.__RERESHARED__ = (function () {
         }
     }
 
+    const _grPrefetchCache = new Map();
+
+    function _grPrefetchKey(title, preferSeries) {
+        return (preferSeries ? "s:" : "b:") + title;
+    }
+
+    function prefetchGoodreads(title, settings) {
+        try {
+            if (!title || !settings || settings.grQuickLink === false) return;
+            const items = [...(settings.menuItems || []), ...(settings.customEngines || [])];
+            if (!items.some(item => item && isGoodreadsUrl(item.url))) return;
+            const preferSeries = settings.grSeriesLink !== false;
+            const key = _grPrefetchKey(title, preferSeries);
+            const existing = _grPrefetchCache.get(key);
+            if (existing) return existing.promise;
+            const promise = grSearchTitle(title, preferSeries).then(url => {
+                const entry = _grPrefetchCache.get(key);
+                if (entry) entry.url = url;
+                return url;
+            });
+            _grPrefetchCache.set(key, { promise, url: undefined });
+            return promise;
+        } catch {}
+    }
+
     async function _grSearchCached(title, cache, preferSeries) {
         const cacheKey = (preferSeries ? "s:" : "b:") + title;
         if (cache[cacheKey] !== undefined) return cache[cacheKey];
-        const url = await grSearchTitle(title, preferSeries);
+        const prefetched = _grPrefetchCache.get(cacheKey);
+        const url = prefetched ? await prefetched.promise : await grSearchTitle(title, preferSeries);
         cache[cacheKey] = url;
         return url;
     }
@@ -405,10 +431,15 @@ window.__RERESHARED__ = (function () {
                 !isGoodreadsBookUrl(normalItem.url) &&
                 !isGoodreadsSeriesUrl(normalItem.url);
             if (shouldResolveGoodreads) {
-                normalItem.isResolving = true;
-                apiTasks.push(_grSearchCached(title, grCache, settings.grSeriesLink !== false).then(url => {
-                    if (url) normalItem.url = url;
-                }));
+                const prefetched = _grPrefetchCache.get(_grPrefetchKey(title, settings.grSeriesLink !== false));
+                if (prefetched && prefetched.url) {
+                    normalItem.url = prefetched.url;
+                } else {
+                    normalItem.isResolving = true;
+                    apiTasks.push(_grSearchCached(title, grCache, settings.grSeriesLink !== false).then(url => {
+                        if (url) normalItem.url = url;
+                    }));
+                }
             }
         }
 
@@ -629,6 +660,7 @@ window.__RERESHARED__ = (function () {
         isGoodreadsBookUrl,
         isGoodreadsSeriesUrl,
         grSearchTitle,
+        prefetchGoodreads,
         _grSearchCached,
         createIconBtn,
         createMenuLink,
