@@ -124,11 +124,11 @@ browser.runtime.onMessage.addListener((msg, sender) => {
         return _rateLimitedFetch(msg.url);
     }
     if (msg.type === "resolveGoodreads") {
-        return resolveGoodreads(msg.title, { preferSeries: msg.preferSeries === true });
+        return resolveGoodreads(msg.title, { preferSeries: msg.preferSeries !== false });
     }
     if (msg.type === "quick-open-goodreads") {
         return (async () => {
-            const target = await resolveGoodreads(msg.title, { preferSeries: msg.preferSeries === true });
+            const target = await resolveGoodreads(msg.title, { preferSeries: msg.preferSeries !== false });
             const url = target ||
                 `https://www.goodreads.com/search?q=${encodeURIComponent(msg.title)}`;
             await browser.tabs.create({ url });
@@ -266,8 +266,32 @@ async function grSearchBook(title) {
     }
 }
 
-function extractGoodreadsSeriesUrl(html) {
+function extractGoodreadsSeriesUrl(html, bookUrl) {
     if (!html) return null;
+
+    const bookId = (String(bookUrl || "").match(/\/book\/show\/(\d+)/) || [])[1] || null;
+
+    // Primary: parse the embedded Next.js data and follow the book's series ref.
+    const nextMatch = html.match(/<script[^>]*id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+    if (nextMatch) {
+        try {
+            const data = JSON.parse(nextMatch[1]);
+            const state = findApolloState(data);
+            if (state) {
+                let ref = null;
+                for (const value of Object.values(state)) {
+                    if (!value || typeof value !== "object" || value.__typename !== "Book") continue;
+                    const matches = bookId
+                        ? String(value.legacyId) === bookId
+                        : (typeof value.webUrl === "string" && value.webUrl === bookUrl);
+                    if (!matches) continue;
+                    ref = (value.bookSeries || [])[0]?.series?.__ref || null;
+                    if (ref) break;
+                }
+                if (ref && state[ref]?.webUrl) return state[ref].webUrl;
+            }
+        } catch {}
+    }
 
     // Prefer Apollo state: bookSeries -> Series ref -> Series.webUrl.
     const refMatch = html.match(/"bookSeries":\[\{[\s\S]*?"series":\{"__ref":"(Series:[^"]+)"\}/);
@@ -291,10 +315,22 @@ function extractGoodreadsSeriesUrl(html) {
     return null;
 }
 
+function findApolloState(value, depth = 0) {
+    if (!value || typeof value !== "object" || depth > 8) return null;
+    for (const [key, child] of Object.entries(value)) {
+        if (/apollo/i.test(key) && child && typeof child === "object") return child;
+    }
+    for (const child of Object.values(value)) {
+        const found = findApolloState(child, depth + 1);
+        if (found) return found;
+    }
+    return null;
+}
+
 async function findGoodreadsSeries(bookUrl) {
     try {
         const html = await _rateLimitedFetch(bookUrl, "text");
-        return extractGoodreadsSeriesUrl(html);
+        return extractGoodreadsSeriesUrl(html, bookUrl);
     } catch {
         return null;
     }
@@ -421,7 +457,7 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
         } else if (isImdbUrl && (imdbMode === "always" || imdbMode === "split")) {
             resolvedUrl = await imdbSearchTitle(rawText, null);
         } else if (isGrUrl && data.grQuickLink !== false) {
-            resolvedUrl = await resolveGoodreads(rawText, { preferSeries: data.grSeriesLink === true });
+            resolvedUrl = await resolveGoodreads(rawText, { preferSeries: data.grSeriesLink !== false });
         }
 
         if (resolvedUrl) {
