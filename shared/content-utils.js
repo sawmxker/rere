@@ -305,6 +305,17 @@ window.__RERESHARED__ = (function () {
         const text = document.createElement('span');
         text.textContent = item.text;
         link.appendChild(text);
+        if (item.isResolving) {
+            const waiting = document.createElement('span');
+            waiting.textContent = '…';
+            waiting.style.cssText = 'margin-left:6px;opacity:0.6;';
+            link.appendChild(waiting);
+            link.style.cursor = 'default';
+            link.title = 'Resolving link…';
+            link.onclick = (e) => { e.preventDefault(); e.stopPropagation(); };
+            container.appendChild(link);
+            return container;
+        }
         link.onclick = (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -378,6 +389,7 @@ window.__RERESHARED__ = (function () {
             const shouldUseApi = isApiUrl(rawItem.url) && ['split', 'always'].includes(rawItem[apiField]);
             if (shouldUseApi) {
                 const apiMode = rawItem[apiField];
+                if (apiMode === 'always') normalItem.isResolving = true;
                 apiTasks.push(apiSearchFn(title, year, apiCache).then(url => {
                     if (url) {
                         hasApiItem = true;
@@ -393,7 +405,8 @@ window.__RERESHARED__ = (function () {
                 !isGoodreadsBookUrl(normalItem.url) &&
                 !isGoodreadsSeriesUrl(normalItem.url);
             if (shouldResolveGoodreads) {
-                apiTasks.push(_grSearchCached(title, grCache, settings.grSeriesLink === true).then(url => {
+                normalItem.isResolving = true;
+                apiTasks.push(_grSearchCached(title, grCache, settings.grSeriesLink !== false).then(url => {
                     if (url) normalItem.url = url;
                 }));
             }
@@ -419,7 +432,10 @@ window.__RERESHARED__ = (function () {
 
         return {
             items,
-            resolve: () => Promise.allSettled(apiTasks).then(() => items)
+            resolve: () => Promise.allSettled(apiTasks).then(() => {
+                items.forEach((item) => { item.isResolving = false; });
+                return items;
+            })
         };
     }
 
