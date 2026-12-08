@@ -53,6 +53,19 @@
         return 'imdb';
     }
 
+    async function prefetchGoodreadsLinks() {
+        try {
+            const { title } = getTitleAndYear();
+            if (!title) return;
+            const data = await storageGet(null);
+            if (data.imdbEnabled === false) return;
+            const matchingEntry = Object.entries(data.profiles || {}).find(([, p]) => p.site === 'imdb');
+            if (!matchingEntry) return;
+            const settings = normalizeSettings(data, matchingEntry[0]);
+            R.prefetchGoodreads(title, settings);
+        } catch {}
+    }
+
     function normalizeSettings(data, overrideProfileId) {
         return R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
             searchEngines: DEFAULT_SEARCH_ENGINES,
@@ -171,6 +184,7 @@
 
         wrapper.appendChild(mainBtn);
         wrapper.appendChild(dropdownBtn);
+        wrapper.addEventListener('mouseenter', prefetchGoodreadsLinks);
         return wrapper;
     }
 
@@ -347,12 +361,15 @@
         history.pushState = function (...args) {
             originalPushState.apply(this, args);
             setTimeout(() => {
+                prefetchGoodreadsLinks();
                 if (!document.querySelector('#imdb-search-btn')) {
                     tryAddButton();
                 }
             }, 500);
         };
     }
+
+    prefetchGoodreadsLinks();
 
     browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (msg.type === "quickSearch") {

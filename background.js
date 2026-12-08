@@ -84,28 +84,65 @@ let _goodreadsQueue = Promise.resolve();
 
 const _grBookCache = new Map();
 const _grSeriesCache = new Map();
-const GR_CACHE_TTL = 5 * 60 * 1000;
+const _grPending = new Map();
+const GR_CACHE_TTL = 30 * 60 * 1000;
 
-async function _rateLimitedFetch(url, responseType = "json") {
+function _withCacheBuster(url, attempt) {
+    try {
+        const u = new URL(url);
+        u.searchParams.set("_rere", Date.now() + "-" + attempt);
+        return u.toString();
+    } catch {
+        return url + (url.includes("?") ? "&" : "?") + "_rere=" + Date.now() + "-" + attempt;
+    }
+}
+
+async function _rateLimitedFetch(url, responseType = "json", options = {}) {
     const isJikan = url.includes('api.jikan.moe');
     const isGoodreads = url.includes('goodreads.com');
-    const minGap = isJikan ? 1100 : 500;
+    const minGap = isJikan ? 1100 : (isGoodreads ? 250 : 500);
     const prev = isJikan ? _jikanQueue : (isGoodreads ? _goodreadsQueue : _imdbQueue);
+    const attempts = options.attempts || 3;
+    const headers = options.headers || (isGoodreads
+        ? { "Accept": responseType === "text"
+            ? "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            : "application/json,text/plain,*/*" }
+        : undefined);
+
+    let requestUrl = url;
 
     const next = (async () => {
         await prev;
         await new Promise(r => setTimeout(r, minGap));
 
-        for (let attempt = 0; attempt < 3; attempt++) {
+        for (let attempt = 0; attempt < attempts; attempt++) {
             try {
-                const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+                const res = await fetch(requestUrl, {
+                    credentials: isGoodreads ? "include" : "omit",
+                    referrerPolicy: "no-referrer",
+                    ...(headers ? { headers } : {})
+                });
+                const wafAction = res.headers.get("x-amzn-waf-action");
+                if (wafAction || res.status === 202) {
+                    requestUrl = _withCacheBuster(url, attempt);
+                    await new Promise(r => setTimeout(r, 300 * (attempt + 1)));
+                    continue;
+                }
                 if (res.status === 429 || res.status === 504) {
+                    requestUrl = _withCacheBuster(url, attempt);
                     await new Promise(r => setTimeout(r, (1 << attempt) * 1000));
                     continue;
                 }
                 if (!res.ok) return null;
-                return responseType === "text" ? await res.text() : await res.json();
+                const body = responseType === "text" ? await res.text() : await res.json();
+                if (options.validate && !options.validate(body)) {
+                    requestUrl = _withCacheBuster(url, attempt);
+                    await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+                    continue;
+                }
+                return body;
             } catch {
+                requestUrl = _withCacheBuster(url, attempt);
                 await new Promise(r => setTimeout(r, (1 << attempt) * 1000));
             }
         }
@@ -221,21 +258,49 @@ async function resolveGoodreads(title, options = {}) {
     const query = String(title || "").trim();
     if (!query) return null;
 
-    let bookUrl = _grCacheGet(_grBookCache, query);
-    if (bookUrl === undefined) {
-        bookUrl = await grSearchBook(query);
-        _grCacheSet(_grBookCache, query, bookUrl);
-    }
-    if (!bookUrl) return null;
+    const preferSeries = options.preferSeries === true;
+    const pendingKey = (preferSeries ? "s:" : "b:") + query;
+    if (_grPending.has(pendingKey)) return _grPending.get(pendingKey);
 
-    if (!options.preferSeries) return bookUrl;
+    const pending = (async () => {
+        let book = _grCacheGet(_grBookCache, query);
+        if (book === undefined) {
+            book = await grSearchBook(query);
+            if (book) _grCacheSet(_grBookCache, query, book);
+        }
+        if (!book) return null;
 
-    const cachedSeries = _grCacheGet(_grSeriesCache, bookUrl);
-    if (cachedSeries !== undefined) return cachedSeries || bookUrl;
+        const bookUrl = typeof book === "string" ? book : book.bookUrl;
+        const workId = typeof book === "object" ? book.workId : null;
+        if (!preferSeries) return bookUrl;
 
-    const seriesUrl = await findGoodreadsSeries(bookUrl);
-    _grCacheSet(_grSeriesCache, bookUrl, seriesUrl);
-    return seriesUrl || bookUrl;
+        const cachedSeries = _grCacheGet(_grSeriesCache, bookUrl);
+        if (cachedSeries !== undefined) return cachedSeries || bookUrl;
+
+        let seriesUrl = null;
+        let resolved = false;
+        if (workId) {
+            const workResult = await findGoodreadsWorkSeries(workId);
+            if (workResult.ok) {
+                seriesUrl = workResult.url;
+                resolved = true;
+            }
+        }
+        if (!resolved) {
+            const bookResult = await findGoodreadsSeriesFromBook(bookUrl);
+            if (bookResult.ok) {
+                seriesUrl = bookResult.url;
+                resolved = true;
+            }
+        }
+        if (resolved) _grCacheSet(_grSeriesCache, bookUrl, seriesUrl);
+        return seriesUrl || bookUrl;
+    })().finally(() => {
+        _grPending.delete(pendingKey);
+    });
+
+    _grPending.set(pendingKey, pending);
+    return pending;
 }
 
 function _grCacheGet(map, key) {
@@ -260,10 +325,58 @@ async function grSearchBook(title) {
         );
         const items = Array.isArray(json) ? json : (Array.isArray(json?.results) ? json.results : []);
         const hit = items.find(item => item && item.bookUrl);
-        return hit ? new URL(hit.bookUrl, "https://www.goodreads.com").toString() : null;
+        if (!hit) return null;
+        return {
+            bookUrl: new URL(hit.bookUrl, "https://www.goodreads.com").toString(),
+            workId: hit.workId ? String(hit.workId) : null
+        };
     } catch {
         return null;
     }
+}
+
+function extractGoodreadsSeriesFromWorkPage(html) {
+    if (!html) return null;
+    const match = String(html).match(/href="([^"]*\/series\/\d+[^"]*)"/i);
+    if (!match) return null;
+    try {
+        return new URL(match[1], "https://www.goodreads.com").toString();
+    } catch {
+        return null;
+    }
+}
+
+async function findGoodreadsWorkSeries(workId) {
+    if (!workId) return { ok: false, url: null };
+    try {
+        const html = await _rateLimitedFetch(
+            `https://www.goodreads.com/work/${encodeURIComponent(workId)}/series`,
+            "text",
+            {
+                attempts: 2,
+                validate: (body) => typeof body === "string" && body.length > 3000
+            }
+        );
+        if (!html) return { ok: false, url: null };
+        return { ok: true, url: extractGoodreadsSeriesFromWorkPage(html) };
+    } catch {
+        return { ok: false, url: null };
+    }
+}
+
+function extractSeriesFromApolloState(state, bookId) {
+    if (!state || typeof state !== "object") return null;
+    let ref = null;
+    for (const value of Object.values(state)) {
+        if (!value || typeof value !== "object" || value.__typename !== "Book") continue;
+        const matches = bookId
+            ? String(value.legacyId) === String(bookId)
+            : Array.isArray(value.bookSeries) && value.bookSeries.length > 0;
+        if (!matches) continue;
+        ref = (value.bookSeries || [])[0]?.series?.__ref || null;
+        if (ref) break;
+    }
+    return ref && state[ref] && typeof state[ref].webUrl === "string" ? state[ref].webUrl : null;
 }
 
 function extractGoodreadsSeriesUrl(html, bookUrl) {
@@ -277,19 +390,8 @@ function extractGoodreadsSeriesUrl(html, bookUrl) {
         try {
             const data = JSON.parse(nextMatch[1]);
             const state = findApolloState(data);
-            if (state) {
-                let ref = null;
-                for (const value of Object.values(state)) {
-                    if (!value || typeof value !== "object" || value.__typename !== "Book") continue;
-                    const matches = bookId
-                        ? String(value.legacyId) === bookId
-                        : (typeof value.webUrl === "string" && value.webUrl === bookUrl);
-                    if (!matches) continue;
-                    ref = (value.bookSeries || [])[0]?.series?.__ref || null;
-                    if (ref) break;
-                }
-                if (ref && state[ref]?.webUrl) return state[ref].webUrl;
-            }
+            const series = extractSeriesFromApolloState(state, bookId);
+            if (series) return series;
         } catch {}
     }
 
@@ -327,12 +429,18 @@ function findApolloState(value, depth = 0) {
     return null;
 }
 
-async function findGoodreadsSeries(bookUrl) {
+async function findGoodreadsSeriesFromBook(bookUrl) {
     try {
-        const html = await _rateLimitedFetch(bookUrl, "text");
-        return extractGoodreadsSeriesUrl(html, bookUrl);
+        const html = await _rateLimitedFetch(bookUrl, "text", {
+            attempts: 2,
+            validate: (body) => typeof body === "string" &&
+                body.length > 5000 &&
+                /__NEXT_DATA__|bookSeries/.test(body)
+        });
+        if (!html) return { ok: false, url: null };
+        return { ok: true, url: extractGoodreadsSeriesUrl(html, bookUrl) };
     } catch {
-        return null;
+        return { ok: false, url: null };
     }
 }
 

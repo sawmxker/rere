@@ -101,6 +101,20 @@
         return 'mal-anime';
     }
 
+    async function prefetchGoodreadsLinks() {
+        try {
+            const { title } = getTitleAndYear();
+            if (!title) return;
+            const data = await storageGet(null);
+            if (data.malEnabled === false) return;
+            const currentSite = getProfileIdForHost();
+            const matchingEntry = Object.entries(data.profiles || {}).find(([, p]) => p.site === currentSite);
+            if (!matchingEntry) return;
+            const settings = normalizeSettings(data, matchingEntry[0]);
+            R.prefetchGoodreads(title, settings);
+        } catch {}
+    }
+
     function normalizeSettings(data, overrideProfileId) {
         const res = R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
             menuItems: DEFAULT_MENU_ITEMS
@@ -173,9 +187,9 @@
         arrowIcon.appendChild(arrowPath);
         dropdownBtn.appendChild(arrowIcon);
 
-        mainBtn.onmouseenter = () => { mainBtn.style.background = hoverColor; };
+        mainBtn.onmouseenter = () => { mainBtn.style.background = hoverColor; prefetchGoodreadsLinks(); };
         mainBtn.onmouseleave = () => { mainBtn.style.background = baseColor; };
-        dropdownBtn.onmouseenter = () => { dropdownBtn.style.background = hoverColor; };
+        dropdownBtn.onmouseenter = () => { dropdownBtn.style.background = hoverColor; prefetchGoodreadsLinks(); };
         dropdownBtn.onmouseleave = () => { dropdownBtn.style.background = baseColor; };
 
         function getSiteForCurrentPage() {
@@ -434,12 +448,15 @@
         history.pushState = function (...args) {
             originalPushState.apply(this, args);
             setTimeout(() => {
+                prefetchGoodreadsLinks();
                 if (!document.querySelector('#mal-search-btn')) {
                     tryAddButton();
                 }
             }, 500);
         };
     }
+
+    prefetchGoodreadsLinks();
 
     browser.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         if (msg.type === "quickSearch") {
