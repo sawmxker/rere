@@ -2,87 +2,165 @@
 <html>
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
         body {
             width: 280px;
-            padding: 16px;
-            font-family: -apple-system, BlinkMacSystemFont, "Helvetica", Roboto, sans-serif;
-            background: #1f1f1f;
+            padding: 16px 0;
+            background: #000;
             color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+            font-size: 13px;
+            line-height: 1.4;
+            -webkit-font-smoothing: antialiased;
         }
+        
+        ::selection {
+          background-color: #ad7bad;
+          color: #000;
+        }
+
+        header {
+            padding: 0 16px 14px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+            margin-bottom: 14px;
+        }
+
         h2 {
-            margin: 0 0 16px 0;
-            font-size: 18px;
-            color: #f5c518;
+            font-size: 21px;
+            line-height: 1.15;
+            font-weight: 400;
+            letter-spacing: -0.5px;
         }
+
+        .eyebrow {
+            margin-top: 5px;
+            color: #aaa;
+            font-size: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .section-label {
+            padding: 0 16px;
+            margin-bottom: 7px;
+            color: #aaa;
+            font-size: 10px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .current-settings {
+            margin-bottom: 16px;
+        }
+
+        .setting-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        
+        .setting-row:first-of-type {
+            border-top: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        
+        .setting-label {
+            padding: 8px 12px 8px 16px;
+            color: #aaa;
+            border-right: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        
+        .setting-value {
+            padding: 8px 16px 8px 12px;
+            min-width: 0;
+            color: #fff;
+            text-align: right;
+            overflow-wrap: anywhere;
+        }
+
+        .actions {
+            display: grid;
+            gap: 7px;
+            padding: 13px 16px 0;
+            border-top: 1px solid rgba(255, 255, 255, 0.4);
+        }
+
         .btn {
             width: 100%;
-            padding: 10px;
-            background: #f5c518;
-            border: none;
-            border-radius: 20px;
+            min-height: 36px;
+            padding: 8px 10px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            border-radius: 0;
+            background: #fff;
             color: #000;
+            font: inherit;
             font-weight: 600;
+            text-align: center;
             cursor: pointer;
-            margin-bottom: 8px;
-            transition: background 0.2s;
+            transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
         }
+
         .btn:hover {
-            background: #e2b616;
+            background: #d9d9d9;
+            border-color: #d9d9d9;
         }
+
         .btn-secondary {
-            background: #313131;
+            background: transparent;
             color: #fff;
+            border-color: rgba(255, 255, 255, 0.35);
+            font-weight: 400;
         }
+
         .btn-secondary:hover {
-            background: #343940;
+            background: #fff;
+            color: #000;
+            border-color: #fff;
         }
-        .current-settings {
-            background: #2a2a2a;
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 16px;
-            font-size: 13px;
+
+        .btn:focus-visible {
+            outline: 2px solid #fff;
+            outline-offset: 3px;
         }
-        .setting-row {
-            margin-bottom: 6px;
-        }
-        .setting-row:last-child {
-            margin-bottom: 0;
-        }
-        .setting-label {
-            color: #aaa;
-        }
-        .setting-value {
-            color: #f5c518;
-            font-weight: 600;
-        }
+        
     </style>
 </head>
 <body>
-    <h2>reré: IMDb Quick ReSearching</h2>
+    <header>
+        <img class ='imgn' src="../icons/ic64.png" alt="reré icon">
+        <h2>reré: Quick ReSearch</h2>
+    </header>
 
-        <div class="current-settings">
-            <div class="setting-row">
-                <span class="setting-label">Profiles:</span>
-                <span class="setting-value" id="profileCount">Loading...</span>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">Search Engine:</span>
-                <span class="setting-value" id="currentEngine">Loading...</span>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">Query Template:</span>
-                <span class="setting-value" id="currentQueryMode">Loading...</span>
-            </div>
-            <div class="setting-row">
-                <span class="setting-label">Suffix:</span>
-                <span class="setting-value" id="currentSuffix">Loading...</span>
-            </div>
+    <section class="current-settings" aria-label="Current settings">
+        <p class="section-label">current configuration</p>
+        <div class="setting-row">
+            <span class="setting-label">profiles, #</span>
+            <span class="setting-value" id="profileCount">loading...</span>
         </div>
+        <div class="setting-row">
+            <span class="setting-label">search engine</span>
+            <span class="setting-value" id="currentEngine">loading...</span>
+        </div>
+        <div class="setting-row">
+            <span class="setting-label">query template</span>
+            <span class="setting-value" id="currentQueryMode">loading...</span>
+        </div>
+        <div class="setting-row">
+            <span class="setting-label">suffix</span>
+            <span class="setting-value" id="currentSuffix">loading...</span>
+        </div>
+    </section>
 
-    <button class="btn" id="openOptions">Open Settings</button>
-    <button class="btn btn-secondary" id="resetDefaults">Reset to Defaults</button>
+    <div class="actions">
+        <button class="btn" id="openOptions">Open Settings</button>
+        <button class="btn btn-secondary" id="resetDefaults">Reset to Defaults</button>
+    </div>
 
     <script src="../storage.js"></script>
     <script src="popup.js"></script>
