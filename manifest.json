@@ -43,9 +43,10 @@
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
-      "16": "icons/icon16.png",
-      "48": "icons/icon48.png",
-      "128": "icons/icon128.png"
+      "16": "icons/ic16.png",
+      "48": "icons/ic48.png",
+      "64": "icons/ic64.png",
+      "128": "icons/ic128.png"
     }
   },
 
@@ -70,8 +71,9 @@
   },
 
   "icons": {
-    "16": "icons/icon16.png",
-    "48": "icons/icon48.png",
-    "128": "icons/icon128.png"
+    "16": "icons/ic16.png",
+    "48": "icons/ic48.png",
+    "64": "icons/ic64.png",
+    "128": "icons/ic128.png"
   }
 }

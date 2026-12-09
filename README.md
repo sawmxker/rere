@@ -1,7 +1,7 @@
 # reré: Quick ReSearching
 
 <p align="center">
-  <img src="icons/icon128.png" width="128" height="128" alt="reré logo">
+  <img src="icons/ic128.png" width="128" height="128" alt="reré logo">
 </p>
 
 <p align="center">
