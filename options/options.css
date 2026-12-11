@@ -1,19 +1,17 @@
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
+
 
 :root {
-    color-scheme: dark;
     --bg: #121212;
-    --panel: #1f1f1f;
+    --panel: #111;
     --panel-soft: #262626;
     --panel-muted: #1a1a1a;
     --border: #333;
     --border-strong: #444;
     --text: #fff;
     --text-muted: #aaa;
-    --accent: #f5c518;
-    --accent-hover: #e2b616;
+    --accent: #737373;
+    --accent-hover: #b2d367;
     --accent-blue: #2563eb;
     --accent-blue-hover: #1d4ed8;
     --danger: #de3217;
@@ -27,11 +25,11 @@ body {
     color: var(--text);
     margin: 0;
     padding: 40px 20px;
-    line-height: 1.6;
+    line-height: 1.3;
 }
 
 .container {
-    max-width: 980px;
+    max-width: 82vw;
     margin: 0 auto;
     background: var(--panel);
     padding: 40px;
@@ -39,24 +37,49 @@ body {
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
 }
 
+:root {
+  --bg: #b6b680;
+  --note: #ffffb5;
+  --hand: #43678c;
+  --ink: #0c0c0c;
+}
+
+* { box-sizing: border-box; }
+
+/*html { background: var(--note); }*/
+
+body {
+  margin: 0;
+  /*color: var(--ink);*/
+  background-color: var(--note);
+  background-image:
+    linear-gradient(rgba(12, 12, 12, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(12, 12, 12, 0.07) 1px, transparent 1px),
+    linear-gradient(115deg, rgba(25, 25, 25, 0.07), transparent 45%);
+  background-size: 24px 24px, 24px 24px, 100% 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+}
+
+
 .page-header {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
     margin-bottom: 32px;
 }
 
 .page-header img {
     width: 56px;
     height: 56px;
-    border-radius: 14px;
     flex-shrink: 0;
 }
 
 h1 {
-    margin: 0 0 6px 0;
-    color: var(--accent);
-    font-size: 28px;
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 26px;
 }
 
 .subtitle {
@@ -77,7 +100,7 @@ h1 {
 }
 
 h2 {
-    margin: 0 0 8px 0;
+    margin: 0 0 8px 12px;
     font-size: 20px;
     color: var(--text);
 }
