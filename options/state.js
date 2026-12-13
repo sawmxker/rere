@@ -15,13 +15,25 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         { id: "menu_rutracker", name: "Search RuTracker", url: "https://rutracker.org/forum/tracker.php?nm={query}", queryMode: "title", builtIn: true }
     ];
 
-    const SITE_OPTIONS = [
-        { value: "\u2014", label: "\u2014" },
-        { value: "imdb", label: "imdb" },
-        { value: "mal-anime", label: "myanimelist.net/anime" },
-        { value: "mal-manga", label: "myanimelist.net/manga" },
-        { value: "goodreads", label: "goodreads" }
-    ];
+    const LEGACY_PROFILE_SITES = {
+        "imdb": "imdb.com",
+        "mal-anime": "myanimelist.net/anime",
+        "mal-manga": "myanimelist.net/manga",
+        "goodreads": "goodreads.com"
+    };
+
+    function normalizeProfileSite(site) {
+        let value = String(site || "").trim();
+        if (!value || value === "\u2014") return "";
+        if (typeof normalizeSitePattern === "function") return normalizeSitePattern(value);
+        const legacy = LEGACY_PROFILE_SITES[value.toLowerCase()];
+        if (legacy) return legacy;
+        value = value.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
+        value = value.replace(/^www\./i, "");
+        value = value.replace(/[?#].*$/, "");
+        value = value.replace(/\/+$/, "");
+        return value.replace(/\/{2,}/g, "/");
+    }
 
     const DEFAULT_PROFILE_ID = "default";
 
@@ -38,7 +50,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         return {
             id,
             name: name || "Default",
-            site: "\u2014",
+            site: "",
             suffix: DEFAULT_SETTINGS.suffix,
             searchQueryMode: DEFAULT_SETTINGS.searchQueryMode,
             menuItems: [],
@@ -280,7 +292,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                 next.profiles[id] = {
                     id,
                     name: rp.name || id,
-                    site: SITE_OPTIONS.some(s => s.value === rp.site) ? rp.site : "\u2014",
+                    site: normalizeProfileSite(rp.site),
                     suffix: typeof rp.suffix === "string" ? rp.suffix : DEFAULT_SETTINGS.suffix,
                     searchQueryMode: normalizeQueryMode(rp.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode),
                     menuItems: Array.isArray(rp.menuItems)
@@ -348,7 +360,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         Object.keys(state.profiles).forEach((id) => {
             const p = state.profiles[id];
             serializedProfiles[id] = {
-                id: p.id, name: p.name, site: p.site || "\u2014",
+                id: p.id, name: p.name, site: normalizeProfileSite(p.site),
                 suffix: p.suffix, searchQueryMode: p.searchQueryMode,
                 menuItems: p.menuItems.map((item) => ({
                     id: item.id, name: item.name.trim(),
@@ -481,7 +493,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
 
     function isProfileDuplicate(profile) {
         const normalized = {
-            site: SITE_OPTIONS.some(s => s.value === profile.site) ? profile.site : "\u2014",
+            site: normalizeProfileSite(profile.site),
             suffix: typeof profile.suffix === "string" ? profile.suffix : state.suffix,
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
@@ -491,7 +503,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         };
         const needle = JSON.stringify(normalized);
         return Object.values(state.profiles).some(p => {
-            const existing = { site: p.site, suffix: p.suffix, searchQueryMode: p.searchQueryMode, menuItems: p.menuItems, customEngines: p.customEngines };
+            const existing = { site: normalizeProfileSite(p.site), suffix: p.suffix, searchQueryMode: p.searchQueryMode, menuItems: p.menuItems, customEngines: p.customEngines };
             return JSON.stringify(existing) === needle;
         });
     }
@@ -508,7 +520,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         const newId = makeId("imported");
         state.profiles[newId] = {
             id: newId, name: newName,
-            site: SITE_OPTIONS.some(s => s.value === profile.site) ? profile.site : "\u2014",
+            site: normalizeProfileSite(profile.site),
             suffix: typeof profile.suffix === "string" ? profile.suffix : state.suffix,
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
@@ -548,8 +560,8 @@ window.__RERE_OPTIONS_STATE__ = (function () {
 
     return {
         DEFAULT_SEARCH_ENGINES, DEFAULT_MENU_ITEMS,
-        SITE_OPTIONS, DEFAULT_SETTINGS, DEFAULT_PROFILE_ID,
-        createEmptyProfile, createDefaultState, makeId,
+        DEFAULT_SETTINGS, DEFAULT_PROFILE_ID,
+        normalizeProfileSite, createEmptyProfile, createDefaultState, makeId,
         ensureQueryPlaceholder, getQueryText, buildSearchUrl,
         replaceUrlPlaceholders, getOriginFromUrl, extractTargetDomainFromQuery,
         getFaviconUrl, extractDomainsFromUrl, isValidHttpUrl,

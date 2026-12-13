@@ -21,7 +21,8 @@
                         document.querySelector('h1.h1_bold_none strong') ||
                         document.querySelector('h1.title-name') ||
                         document.querySelector('[itemprop="name"]') ||
-                        document.querySelector('h1 span[itemprop="name"]');
+                        document.querySelector('h1 span[itemprop="name"]') ||
+                        document.querySelector('h1');
         if (titleEl) {
             title = titleEl.innerText.replace(/\s*\(TV.*?\)\s*$/, '').replace(/\s*\(Movie\)\s*$/, '').replace(/\s*\(\w+ \d{4}\)\s*$/, '').trim();
         }
@@ -94,29 +95,21 @@
         return '';
     }
 
-    function getProfileIdForHost() {
-        const path = window.location.pathname;
-        if (path.startsWith('/anime/')) return 'mal-anime';
-        if (path.startsWith('/manga/')) return 'mal-manga';
-        return 'mal-anime';
-    }
-
     async function prefetchGoodreadsLinks() {
         try {
             const { title } = getTitleAndYear();
             if (!title) return;
             const data = await storageGet(null);
             if (data.malEnabled === false) return;
-            const currentSite = getProfileIdForHost();
-            const matchingEntry = Object.entries(data.profiles || {}).find(([, p]) => p.site === currentSite);
-            if (!matchingEntry) return;
-            const settings = normalizeSettings(data, matchingEntry[0]);
+            const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
+            if (!matchingId) return;
+            const settings = normalizeSettings(data, matchingId);
             R.prefetchGoodreads(title, settings);
         } catch {}
     }
 
     function normalizeSettings(data, overrideProfileId) {
-        const res = R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
+        const res = R.normalizeSettingsCommon(data, () => overrideProfileId || "", {
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
             searchTitleMode: d.searchTitleMode === 'english' ? 'english' : 'original',
@@ -192,13 +185,6 @@
         dropdownBtn.onmouseenter = () => { dropdownBtn.style.background = hoverColor; prefetchGoodreadsLinks(); };
         dropdownBtn.onmouseleave = () => { dropdownBtn.style.background = baseColor; };
 
-        function getSiteForCurrentPage() {
-            const path = window.location.pathname;
-            if (path.startsWith('/anime/')) return 'mal-anime';
-            if (path.startsWith('/manga/')) return 'mal-manga';
-            return null;
-        }
-
         mainBtn.onclick = async (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -206,17 +192,15 @@
             try {
                 const data = await storageGet(null);
                 const profiles = data.profiles || {};
-                const hasAnySite = Object.values(profiles).some(p => p.site && p.site !== "\u2014");
-                const currentSite = getSiteForCurrentPage();
-                const matchingEntry = currentSite ? Object.entries(profiles).find(([, p]) => p.site === currentSite) : null;
-                if (!hasAnySite || !matchingEntry) {
+                const matchingId = findProfileIdForPage(profiles, window.location);
+                if (!matchingId) {
                     if (currentModal) { closeMenu(); return; }
                     currentModal = createModal(title, year, getPosterUrl(), englishTitle);
                     document.body.appendChild(currentModal);
                     document.body.style.overflow = 'hidden';
                     return;
                 }
-                const settings = normalizeSettings(data, matchingEntry[0]);
+                const settings = normalizeSettings(data, matchingId);
                 const selectedEngine = R.getSelectedEngine(settings);
                 const effectiveTitle = settings.searchTitleMode === 'english' && englishTitle ? englishTitle : title;
                 const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);
@@ -385,7 +369,7 @@
             }
         }
 
-        R.populateProfileSelect(profileSelect, null, getProfileIdForHost(), storageGet, (profileId) => {
+        R.populateProfileSelect(profileSelect, null, null, storageGet, (profileId) => {
             renderMenuItems(profileId, usingEnglish && englishTitle ? englishTitle : title);
         });
 
@@ -464,10 +448,9 @@
                 try {
                     const { title, year, englishTitle } = getTitleAndYear();
                     const data = await storageGet(null);
-                    const currentSite = getSiteForCurrentPage();
-                    const matchingEntry = currentSite ? Object.entries(data.profiles || {}).find(([, p]) => p.site === currentSite) : null;
-                    if (matchingEntry) {
-                        const settings = normalizeSettings(data, matchingEntry[0]);
+                    const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
+                    if (matchingId) {
+                        const settings = normalizeSettings(data, matchingId);
                         const selectedEngine = R.getSelectedEngine(settings);
                         const effectiveTitle = settings.searchTitleMode === 'english' && englishTitle ? englishTitle : title;
                         const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);

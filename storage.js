@@ -1,6 +1,77 @@
 const SYNC_FLAG = "_syncEnabled";
 const SYNC_META_KEY = "_syncMeta";
 
+
+// ── Profile site matching ────────────────────────────────────
+// A profile "site" is a free-form domain with an optional path,
+// e.g. "myanimelist.net/anime" or "www.imdb.com/title".
+
+const LEGACY_SITE_ALIASES = {
+    "imdb": "imdb.com",
+    "mal-anime": "myanimelist.net/anime",
+    "mal-manga": "myanimelist.net/manga",
+    "goodreads": "goodreads.com"
+};
+
+function normalizeSitePattern(pattern) {
+    let p = String(pattern || "").trim().toLowerCase();
+    if (!p || p === "\u2014") return "";
+    p = LEGACY_SITE_ALIASES[p] || p;
+    p = p.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+    p = p.replace(/^www\./, "");
+    p = p.replace(/^\*\./, "");
+    p = p.replace(/[?#].*$/, "");
+    p = p.replace(/\/+$/, "");
+    p = p.replace(/\/\*$/, "");
+    return p.replace(/\/{2,}/g, "/");
+}
+
+function getPageLocationKey(location) {
+    const loc = location || (typeof window !== "undefined" ? window.location : null);
+    if (!loc) return "";
+    return normalizeSitePattern(String(loc.hostname || "") + String(loc.pathname || ""));
+}
+
+function splitSiteKey(key) {
+    const slash = key.indexOf("/");
+    return slash === -1 ? [key, ""] : [key.slice(0, slash), key.slice(slash + 1)];
+}
+
+function matchesSitePattern(pattern, locationKey) {
+    const p = normalizeSitePattern(pattern);
+    const key = normalizeSitePattern(locationKey);
+    if (!p || !key) return false;
+    if (p.includes("*")) {
+        const escaped = p.split("*")
+            .map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+            .join(".*");
+        return new RegExp("^" + escaped + "$", "i").test(key);
+    }
+    const [patternHost, patternPath] = splitSiteKey(p);
+    const [pageHost, pagePath] = splitSiteKey(key);
+    if (pageHost !== patternHost && !pageHost.endsWith("." + patternHost)) return false;
+    if (!patternPath) return true;
+    return pagePath === patternPath || pagePath.startsWith(patternPath + "/");
+}
+
+function findProfileIdForPage(profiles, location) {
+    if (!profiles || typeof profiles !== "object") return null;
+    const key = getPageLocationKey(location);
+    if (!key) return null;
+    let bestId = null;
+    let bestLength = -1;
+    Object.keys(profiles).forEach((id) => {
+        const profile = profiles[id];
+        const pattern = normalizeSitePattern(profile && profile.site);
+        if (!pattern || !matchesSitePattern(pattern, key)) return;
+        if (pattern.length > bestLength) {
+            bestLength = pattern.length;
+            bestId = id;
+        }
+    });
+    return bestId;
+}
+
 let _syncCache = null;
 
 // ── Compression ──────────────────────────────────────────────

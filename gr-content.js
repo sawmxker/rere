@@ -82,24 +82,8 @@
         return '';
     }
 
-    function getProfileIdForHost() {
-        return 'goodreads';
-    }
-
-    function ensureGoodreadsProfile(data) {
-        if (!data.profiles) data.profiles = {};
-        if (!data.profiles.goodreads) {
-            data.profiles.goodreads = {
-                id: 'goodreads', name: 'Goodreads', site: 'goodreads',
-                suffix: 'read', searchQueryMode: 'titleYear',
-                menuItems: DEFAULT_MENU_ITEMS.map(i => ({ ...i })),
-                customEngines: []
-            };
-        }
-    }
-
     function normalizeSettings(data, overrideProfileId) {
-        return R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
+        return R.normalizeSettingsCommon(data, () => overrideProfileId || "", {
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
             searchTitleMode: d.searchTitleModeGR === 'original' ? 'original' : 'edition',
@@ -175,17 +159,16 @@
             const { title, originalTitle, year } = getTitleAndYear();
             try {
                 const data = await storageGet(null);
-                ensureGoodreadsProfile(data);
                 const profiles = data.profiles || {};
-                const matchingEntry = Object.entries(profiles).find(([, p]) => p.site === "goodreads");
-                if (!matchingEntry) {
+                const matchingId = findProfileIdForPage(profiles, window.location);
+                if (!matchingId) {
                     if (currentModal) { closeMenu(); return; }
                     currentModal = createModal(title, originalTitle, year, getPosterUrl());
                     lockScroll();
                     document.body.appendChild(currentModal);
                     return;
                 }
-                const settings = normalizeSettings(data, matchingEntry[0]);
+                const settings = normalizeSettings(data, matchingId);
                 const effectiveTitle = settings.searchTitleMode === 'original' && originalTitle ? originalTitle : title;
                 const selectedEngine = R.getSelectedEngine(settings);
                 const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);
@@ -345,7 +328,6 @@
             listContainer.innerHTML = '';
             try {
                 const data = await storageGet(null);
-                ensureGoodreadsProfile(data);
                 const settings = normalizeSettings(data, profileId);
                 const apiConfig = {
                     apiField: 'malApiMode',
@@ -364,7 +346,7 @@
             }
         }
 
-        R.populateProfileSelect(profileSelect, null, 'goodreads', storageGet, (profileId) => {
+        R.populateProfileSelect(profileSelect, null, null, storageGet, (profileId) => {
             renderMenuItems(profileId, usingOriginal && originalTitle ? originalTitle : title);
         });
 
@@ -430,10 +412,9 @@
                 try {
                     const { title, originalTitle, year } = getTitleAndYear();
                     const data = await storageGet(null);
-                    ensureGoodreadsProfile(data);
-                    const matchingEntry = Object.entries(data.profiles || {}).find(([, p]) => p.site === "goodreads");
-                    if (matchingEntry) {
-                        const settings = normalizeSettings(data, matchingEntry[0]);
+                    const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
+                    if (matchingId) {
+                        const settings = normalizeSettings(data, matchingId);
                         const effectiveTitle = settings.searchTitleMode === 'original' && originalTitle ? originalTitle : title;
                         const selectedEngine = R.getSelectedEngine(settings);
                         const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);

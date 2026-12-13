@@ -470,7 +470,7 @@ window.__RERESHARED__ = (function () {
         };
     }
 
-    function normalizeSettingsCommon(data, getProfileIdForHost, defaults, extraFields) {
+    function normalizeSettingsCommon(data, getRequestedProfileId, defaults, extraFields) {
         const DEFAULT_SEARCH_ENGINES = defaults?.searchEngines || [
             { id: 'google', name: 'Google', url: 'https://www.google.com/search?q={query}', builtIn: true },
             { id: 'duckduckgo', name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q={query}', builtIn: true },
@@ -497,9 +497,12 @@ window.__RERESHARED__ = (function () {
             : [];
 
         if (data.profiles) {
-            const profileId = getProfileIdForHost();
-            const profile = data.profiles[profileId] ||
-                Object.values(data.profiles).find((p) => p && p.site === profileId) ||
+            const requestedId = getRequestedProfileId();
+            const matchedId = typeof findProfileIdForPage === 'function'
+                ? findProfileIdForPage(data.profiles, typeof window !== 'undefined' ? window.location : null)
+                : null;
+            const profile = data.profiles[requestedId] ||
+                (matchedId ? data.profiles[matchedId] : null) ||
                 data.profiles[data.activeProfileId] ||
                 data.profiles[Object.keys(data.profiles)[0]];
             if (profile) {
@@ -532,23 +535,26 @@ window.__RERESHARED__ = (function () {
 
     function populateProfileSelect(profileSelect, profiles, currentProfileId, storageGetFn, renderMenuItemsFn) {
         storageGetFn(null).then((data) => {
-            const allIds = Object.keys(profiles || data.profiles || {});
-            const targetProfiles = profiles || data.profiles || {};
-            if (!allIds.includes(currentProfileId)) {
-                allIds.push(currentProfileId);
+            const allProfiles = profiles || data.profiles || {};
+            let selectedId = currentProfileId;
+            if (!selectedId || !allProfiles[selectedId]) {
+                selectedId = (typeof findProfileIdForPage === 'function'
+                    ? findProfileIdForPage(allProfiles, typeof window !== 'undefined' ? window.location : null)
+                    : null) || data.activeProfileId || Object.keys(allProfiles)[0];
             }
+            const allIds = Object.keys(allProfiles);
             if (allIds.length > 0) {
                 allIds.forEach((id) => {
                     const option = document.createElement('option');
                     option.value = id;
-                    option.textContent = targetProfiles[id]?.name || id;
-                    if (id === currentProfileId) option.selected = true;
+                    option.textContent = allProfiles[id]?.name || id;
+                    if (id === selectedId) option.selected = true;
                     profileSelect.appendChild(option);
                 });
             } else {
                 const option = document.createElement('option');
-                option.value = currentProfileId;
-                option.textContent = currentProfileId;
+                option.value = selectedId || '';
+                option.textContent = selectedId || '';
                 option.selected = true;
                 profileSelect.appendChild(option);
             }

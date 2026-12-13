@@ -49,25 +49,21 @@
         return '';
     }
 
-    function getProfileIdForHost() {
-        return 'imdb';
-    }
-
     async function prefetchGoodreadsLinks() {
         try {
             const { title } = getTitleAndYear();
             if (!title) return;
             const data = await storageGet(null);
             if (data.imdbEnabled === false) return;
-            const matchingEntry = Object.entries(data.profiles || {}).find(([, p]) => p.site === 'imdb');
-            if (!matchingEntry) return;
-            const settings = normalizeSettings(data, matchingEntry[0]);
+            const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
+            if (!matchingId) return;
+            const settings = normalizeSettings(data, matchingId);
             R.prefetchGoodreads(title, settings);
         } catch {}
     }
 
     function normalizeSettings(data, overrideProfileId) {
-        return R.normalizeSettingsCommon(data, () => overrideProfileId || getProfileIdForHost(), {
+        return R.normalizeSettingsCommon(data, () => overrideProfileId || "", {
             searchEngines: DEFAULT_SEARCH_ENGINES,
             menuItems: DEFAULT_MENU_ITEMS
         }, (d) => ({
@@ -128,16 +124,15 @@
             try {
                 const data = await storageGet(null);
                 const profiles = data.profiles || {};
-                const hasAnySite = Object.values(profiles).some(p => p.site && p.site !== "\u2014");
-                const matchingEntry = Object.entries(profiles).find(([, p]) => p.site === "imdb");
-                if (!hasAnySite || !matchingEntry) {
+                const matchingId = findProfileIdForPage(profiles, window.location);
+                if (!matchingId) {
                     if (currentModal) { closeMenu(); return; }
                     currentModal = createModal(title, year, getPosterUrl());
                     document.body.appendChild(currentModal);
                     document.body.style.overflow = 'hidden';
                     return;
                 }
-                const settings = normalizeSettings(data, matchingEntry[0]);
+                const settings = normalizeSettings(data, matchingId);
                 const selectedEngine = R.getSelectedEngine(settings);
                 const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix);
                 window.open(R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode), '_blank');
@@ -304,7 +299,7 @@
             }
         }
 
-        R.populateProfileSelect(profileSelect, null, getProfileIdForHost(), storageGet, renderMenuItems);
+        R.populateProfileSelect(profileSelect, null, null, storageGet, renderMenuItems);
 
         profileSelect.addEventListener('change', () => {
             renderMenuItems(profileSelect.value);
@@ -378,9 +373,9 @@
                     const { title, year } = getTitleAndYear();
                     const data = await storageGet(null);
                     const profiles = data.profiles || {};
-                    const matchingEntry = Object.entries(profiles).find(([, p]) => p.site === "imdb");
-                    if (matchingEntry) {
-                        const settings = normalizeSettings(data, matchingEntry[0]);
+                    const matchingId = findProfileIdForPage(profiles, window.location);
+                    if (matchingId) {
+                        const settings = normalizeSettings(data, matchingId);
                         const selectedEngine = R.getSelectedEngine(settings);
                         const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix);
                         const url = R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode);

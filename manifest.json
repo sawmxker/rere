@@ -29,7 +29,7 @@
       "css": ["styles.css"]
     },
     {
-      "matches": ["*://myanimelist.net/anime/*", "*://myanimelist.net/manga/*"],
+      "matches": ["*://myanimelist.net/*"],
       "js": ["storage.js", "shared/content-utils.js", "mal-content.js"],
       "css": ["styles.css"]
     },

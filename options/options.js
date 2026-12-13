@@ -34,7 +34,7 @@
     const deleteProfileBtn = document.getElementById("deleteProfileBtn");
     const profileSectionIndicator = document.getElementById("profileSectionIndicator");
     const menuProfileIndicator = document.getElementById("menuProfileIndicator");
-    const profileSiteSelect = document.getElementById("profileSiteSelect");
+    const profileSiteInput = document.getElementById("profileSiteInput");
     const suffixInput = document.getElementById("suffix");
     const engineSelect = document.getElementById("searchEngine");
     const searchQueryModeSelect = document.getElementById("searchQueryMode");
@@ -612,24 +612,19 @@
     }
 
     function findProfileBySite(site) {
-        if (!site || site === "\u2014") return null;
+        const target = normalizeSitePattern(site);
+        if (!target) return null;
         const ids = Object.keys(state.profiles);
         for (const id of ids) {
             const p = state.profiles[id];
-            if (p && p.site === site && id !== state.activeProfileId) return p;
+            if (p && normalizeSitePattern(p.site) === target && id !== state.activeProfileId) return p;
         }
         return null;
     }
 
-    function renderSiteSelect() {
+    function renderSiteInput() {
         const profile = S.getActiveProfile();
-        profileSiteSelect.innerHTML = "";
-        S.SITE_OPTIONS.forEach((opt) => {
-            const option = document.createElement("option");
-            option.value = opt.value; option.textContent = opt.label;
-            if (profile && profile.site === opt.value) option.selected = true;
-            profileSiteSelect.appendChild(option);
-        });
+        profileSiteInput.value = profile ? S.normalizeProfileSite(profile.site) : "";
     }
 
     function render() {
@@ -645,7 +640,7 @@
         updateBuilderPreview();
         updateSaveButtonState();
         renderProfileSelect();
-        renderSiteSelect();
+        renderSiteInput();
         const toggle1 = document.getElementById("emptyProfilesToggle");
         if (toggle1) toggle1.checked = state.emptyProfilesByDefault;
         const toggle2 = document.getElementById("collapseDefaultToggle");
@@ -672,7 +667,7 @@
     function hasMalDetection() {
         const profiles = state.profiles || {};
         for (const p of Object.values(profiles)) {
-            if (p.site === "mal-anime" || p.site === "mal-manga") return true;
+            if (normalizeSitePattern(p.site).includes("myanimelist.net")) return true;
         }
         const allItems = [...state.menuItems, ...state.customEngines, ...state.searchEngines];
         for (const item of allItems) {
@@ -1077,7 +1072,7 @@
             if (!name || !name.trim()) return;
             const id = "profile_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
             const newProfile = {
-                id, name: name.trim(), site: "\u2014",
+                id, name: name.trim(), site: "",
                 suffix: S.DEFAULT_SETTINGS.suffix,
                 searchQueryMode: S.DEFAULT_SETTINGS.searchQueryMode,
                 menuItems: state.emptyProfilesByDefault ? [] : [{ id: "menu_search", name: "Search in new tab", url: "__DEFAULT_ENGINE__", queryMode: "titleYear", builtIn: true, usesSelectedEngine: true }],
@@ -1108,21 +1103,40 @@
             const newName = prompt("Edit profile name:", profile.name);
             if (newName && newName.trim()) { profile.name = newName.trim(); render(); showStatus("Profile renamed", "success"); }
         });
-        profileSiteSelect.addEventListener("change", () => {
-            const newSite = profileSiteSelect.value;
-            if (!newSite) return;
+        let siteBeforeEdit = null;
+        profileSiteInput.addEventListener("focus", () => {
+            const profile = S.getActiveProfile();
+            siteBeforeEdit = profile ? S.normalizeProfileSite(profile.site) : null;
+        });
+        profileSiteInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                profileSiteInput.blur();
+            }
+        });
+        profileSiteInput.addEventListener("input", () => {
             const profile = S.getActiveProfile();
             if (!profile) return;
+            profile.site = profileSiteInput.value.trim();
+            isDirty = true;
+            updateSaveButtonState();
+        });
+        profileSiteInput.addEventListener("change", () => {
+            const profile = S.getActiveProfile();
+            if (!profile) return;
+            const newSite = S.normalizeProfileSite(profileSiteInput.value);
             const conflicting = findProfileBySite(newSite);
-            if (conflicting) {
-                if (!confirm(`Site "${newSite}" is already assigned to profile "${conflicting.name}". Remove it from "${conflicting.name}" and assign to "${profile.name}"?`)) {
-                    renderSiteSelect();
-                    return;
-                }
-                conflicting.site = "\u2014";
+            if (conflicting && !confirm(`Site "${newSite}" is already assigned to profile "${conflicting.name}". Remove it from "${conflicting.name}" and assign to "${profile.name}"?`)) {
+                profile.site = siteBeforeEdit || "";
+                profileSiteInput.value = profile.site;
+                updateSaveButtonState();
+                return;
             }
+            if (conflicting) conflicting.site = "";
+            profileSiteInput.value = newSite;
             profile.site = newSite;
             isDirty = true;
+            renderProfileSelect();
             updateSaveButtonState();
         });
         defaultEngineUrlInput.addEventListener("input", updateBuilderPreview);

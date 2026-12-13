@@ -541,8 +541,8 @@ select:focus {
     margin-top: 4px;
 }
 
-.profile-site-row select {
-    width: auto;
+.profile-site-row input {
+    width: 200px;
     min-width: 130px;
     padding: 4px 8px;
     font-size: 12px;
