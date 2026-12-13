@@ -46,14 +46,18 @@
                     <select id="searchQueryMode">
                         <option value="title">title</option>
                         <option value="titleYear">title+year</option>
+                        <option value="titleAuthor">title+author</option>
+                        <option value="titleStudio">title+studio</option>
+                        <option value="titleBy">title+by (author or studio)</option>
                     </select>
+                    <div class="help-text">Defines how <span class="help-code">{query}</span> is built. In a search URL you can also use explicit placeholders <span class="help-code">{title}</span>, <span class="help-code">{year}</span>, <span class="help-code">{author}</span>, <span class="help-code">{studio}</span>, and <span class="help-code">{by}</span> (author when available, otherwise studio).</div>
                 </div>
             </div>
 
             <div class="form-group">
                 <label for="suffix">Search Suffix</label>
                 <input type="text" id="suffix" placeholder="watch">
-                <div class="help-text">Optional text added after the selected query template. Example: <span class="help-code">title+year + watch</span>.</div>
+                <div class="help-text">Optional text added after the selected query template. Example: <span class="help-code">title+year + watch</span> or <span class="help-code">title+author</span>.</div>
             </div>
 
             <div id="searchPreview" class="preview"></div>
@@ -163,13 +167,16 @@
                             <select id="customEngineQueryMode">
                                 <option value="title">title</option>
                                 <option value="titleYear">title+year</option>
+                                <option value="titleAuthor">title+author</option>
+                                <option value="titleStudio">title+studio</option>
+                                <option value="titleBy">title+by (author or studio)</option>
                             </select>
                         </div>
 
                         <div class="full-width">
                             <label for="customEngineUrl">Search URL</label>
                             <input type="text" id="customEngineUrl" placeholder="https://example.com/search?q=">
-                            <div class="help-text">Examples: <span class="help-code">https://example.com/search?q=</span> or <span class="help-code">https://example.com/search?q={query}</span>.</div>
+                            <div class="help-text">Placeholders: <span class="help-code">{query}</span> (template query), <span class="help-code">{title}</span>, <span class="help-code">{year}</span>, <span class="help-code">{author}</span>, <span class="help-code">{studio}</span>, <span class="help-code">{by}</span> (author or studio). If no placeholder is present, <span class="help-code">{query}</span> is appended automatically.</div>
                         </div>
                     </div>
 

@@ -47,6 +47,21 @@
         window.scrollTo(0, scrollY);
     }
 
+    function getAuthors() {
+        const selectors = [
+            'h3[aria-label^="By:"] .ContributorLink__name',
+            '.BookPageMetadataSection__contributor .ContributorLink__name',
+            '[data-testid="bookAuthors"] .ContributorLink__name'
+        ];
+        for (const selector of selectors) {
+            const names = Array.from(document.querySelectorAll(selector))
+                .map(node => node.textContent.trim())
+                .filter(Boolean);
+            if (names.length) return Array.from(new Set(names)).join(' ');
+        }
+        return '';
+    }
+
     function getTitleAndYear() {
         let title = '';
         const titleEl = document.querySelector('h1[aria-label^="Book title:"]') ||
@@ -71,7 +86,7 @@
             const match = pubInfo.innerText.match(/\b(19|20)\d{2}\b/);
             if (match) year = match[0];
         }
-        return { title, originalTitle, year };
+        return { title, originalTitle, year, author: getAuthors(), studio: '' };
     }
 
     function getPosterUrl() {
@@ -156,7 +171,7 @@
         mainBtn.onclick = async (e) => {
             e.preventDefault();
             e.stopPropagation();
-            const { title, originalTitle, year } = getTitleAndYear();
+            const { title, originalTitle, year, author } = getTitleAndYear();
             try {
                 const data = await storageGet(null);
                 const profiles = data.profiles || {};
@@ -171,8 +186,9 @@
                 const settings = normalizeSettings(data, matchingId);
                 const effectiveTitle = settings.searchTitleMode === 'original' && originalTitle ? originalTitle : title;
                 const selectedEngine = R.getSelectedEngine(settings);
-                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);
-                window.open(R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode), '_blank');
+                const meta = { author, studio: '' };
+                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, meta);
+                window.open(R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, meta), '_blank');
             } catch (error) {
                 console.error('GR Search: Error loading settings:', error);
                 if (currentModal) { closeMenu(); return; }
@@ -250,6 +266,8 @@
     }
 
     function createModal(title, originalTitle, year, posterUrl) {
+        const { author } = getTitleAndYear();
+        const meta = { author, studio: '' };
         const t = GOODREADS_THEME;
 
         const structure = R.createModalStructure(title, year, posterUrl, t);
@@ -335,13 +353,13 @@
                     malQuickLink: false,
                     isApiUrl: (url) => (url || '').toLowerCase().includes('myanimelist.net')
                 };
-                const { items, resolve } = R.getMenuItems(ti, year, profileId, settings, apiConfig);
+                const { items, resolve } = R.getMenuItems(ti, year, profileId, settings, apiConfig, meta);
                 renderItemList(items);
                 resolve().then(updated => { renderItemList(updated); });
             } catch (error) {
                 console.error('Error loading menu settings:', error);
                 const fallbackSettings = normalizeSettings({}, profileId);
-                const fallback = R.getMenuItems(ti, year, profileId, fallbackSettings, { apiField: 'malApiMode', searchFn: R._jikanSearchCached });
+                const fallback = R.getMenuItems(ti, year, profileId, fallbackSettings, { apiField: 'malApiMode', searchFn: R._jikanSearchCached }, meta);
                 renderItemList(fallback.items);
             }
         }
@@ -410,15 +428,16 @@
         if (msg.type === "quickSearch") {
             (async () => {
                 try {
-                    const { title, originalTitle, year } = getTitleAndYear();
+                    const { title, originalTitle, year, author } = getTitleAndYear();
                     const data = await storageGet(null);
                     const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
                     if (matchingId) {
                         const settings = normalizeSettings(data, matchingId);
                         const effectiveTitle = settings.searchTitleMode === 'original' && originalTitle ? originalTitle : title;
                         const selectedEngine = R.getSelectedEngine(settings);
-                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);
-                        const url = R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode);
+                        const meta = { author, studio: '' };
+                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, meta);
+                        const url = R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, meta);
                         sendResponse({ url });
                     } else {
                         sendResponse({ error: true });

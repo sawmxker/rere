@@ -11,7 +11,8 @@ function normalizeSettings(raw) {
     const searchEngineId = raw.searchEngineId || raw.searchEngine || searchEngines[0]?.id || "google";
 
     let suffix = typeof raw.suffix === "string" ? raw.suffix : "watch";
-    let searchQueryMode = raw.searchQueryMode === "title" ? "title" : "titleYear";
+    const QUERY_MODES = ["title", "titleYear", "titleAuthor", "titleStudio", "titleBy"];
+    let searchQueryMode = QUERY_MODES.includes(raw.searchQueryMode) ? raw.searchQueryMode : "titleYear";
     let activeProfileId = raw.activeProfileId || Object.keys(raw.profiles || {})[0] || "";
     let profileCount = 0;
 
@@ -19,7 +20,7 @@ function normalizeSettings(raw) {
         const profile = raw.profiles[activeProfileId] || raw.profiles[Object.keys(raw.profiles)[0]];
         if (profile) {
             suffix = typeof profile.suffix === "string" ? profile.suffix : suffix;
-            searchQueryMode = profile.searchQueryMode === "title" ? "title" : "titleYear";
+            searchQueryMode = QUERY_MODES.includes(profile.searchQueryMode) ? profile.searchQueryMode : "titleYear";
         }
         profileCount = Object.keys(raw.profiles).length;
     }
@@ -41,7 +42,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         document.getElementById("profileCount").textContent = settings.profileCount;
         document.getElementById("currentEngine").textContent = currentEngine?.name || "Google";
         document.getElementById("currentQueryMode").textContent =
-            settings.searchQueryMode === "title" ? "title" : "title+year";
+            {
+                title: "title",
+                titleAuthor: "title+author",
+                titleStudio: "title+studio",
+                titleBy: "title+by",
+                titleYear: "title+year"
+            }[settings.searchQueryMode] || "title+year";
         document.getElementById("currentSuffix").textContent = settings.suffix || "None";
     } catch (error) {
         console.error("Error loading settings:", error);

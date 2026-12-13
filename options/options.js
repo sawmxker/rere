@@ -143,17 +143,21 @@
 
     function createQueryModeSelect(value, allowConfigured = false) {
         const select = document.createElement("select");
-        if (allowConfigured) {
-            const opt = document.createElement('option');
-            opt.value = 'configured'; opt.textContent = 'configured default';
+        const modes = [];
+        if (allowConfigured) modes.push(["configured", "configured default"]);
+        modes.push(
+            ["title", "title"],
+            ["titleYear", "title+year"],
+            ["titleAuthor", "title+author"],
+            ["titleStudio", "title+studio"],
+            ["titleBy", "title+by (author or studio)"]
+        );
+        modes.forEach(([modeValue, label]) => {
+            const opt = document.createElement("option");
+            opt.value = modeValue;
+            opt.textContent = label;
             select.appendChild(opt);
-        }
-        const opt1 = document.createElement('option');
-        opt1.value = 'title'; opt1.textContent = 'title';
-        select.appendChild(opt1);
-        const opt2 = document.createElement('option');
-        opt2.value = 'titleYear'; opt2.textContent = 'title+year';
-        select.appendChild(opt2);
+        });
         select.value = S.normalizeQueryMode(value, allowConfigured ? "configured" : "titleYear");
         return select;
     }
@@ -270,7 +274,7 @@
         urlInput.addEventListener("input", () => { engine.url = urlInput.value; isDirty = true; updateSaveButtonState(); });
         const help = document.createElement("div");
         help.className = "help-text";
-        help.textContent = "If {query} is missing, it will be appended automatically. This may cause errors with non-standard search links.";
+        help.textContent = "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio). If no placeholder is present, {query} is appended automatically.";
         urlWrap.appendChild(urlInput);
         urlWrap.appendChild(help);
         fields.appendChild(nameWrap);
@@ -327,7 +331,7 @@
         help.className = "help-text";
         help.textContent = item.usesSelectedEngine
             ? "Currently follows the selected Default Search Engine. Editing this field will detach it and use your custom URL."
-            : "If {query} is missing, it will be appended automatically. This may cause errors with non-standard search links.";
+            : "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio). If no placeholder is present, {query} is appended automatically.";
         urlWrap.appendChild(urlInput);
         urlWrap.appendChild(help);
         fields.appendChild(nameWrap);
@@ -409,7 +413,7 @@
         urlInput.addEventListener("input", () => { item.url = urlInput.value; isDirty = true; updateSaveButtonState(); });
         const help = document.createElement("div");
         help.className = "help-text";
-        help.textContent = "If {query} is missing, it will be appended automatically. This may cause errors with non-standard search links.";
+        help.textContent = "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio). If no placeholder is present, {query} is appended automatically.";
         urlWrap.appendChild(urlInput);
         urlWrap.appendChild(help);
         fields.appendChild(nameWrap);

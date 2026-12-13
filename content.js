@@ -17,6 +17,37 @@
         { id: 'menu_rutracker', name: 'Search RuTracker', url: 'https://rutracker.org/forum/tracker.php?nm={query}', queryMode: 'title', builtIn: true }
     ];
 
+    function getCredits() {
+        let author = '';
+        let studio = '';
+        const creditItems = document.querySelectorAll('li[data-testid="title-pc-principal-credit"]');
+        for (const li of creditItems) {
+            const label = li.querySelector('.ipc-metadata-list-item__label');
+            if (!label) continue;
+            const labelText = label.textContent.trim();
+            if (/^(directors?|creators?)$/i.test(labelText)) {
+                const names = Array.from(li.querySelectorAll('a[href*="/name/"]'))
+                    .map(a => a.textContent.trim())
+                    .filter(Boolean);
+                if (names.length) author = Array.from(new Set(names)).join(' ');
+            }
+        }
+        if (!author) {
+            const heroCredits = Array.from(document.querySelectorAll('a[href*="ref_=tt_ov_dr"]'))
+                .map(a => a.textContent.trim())
+                .filter(Boolean);
+            if (heroCredits.length) author = Array.from(new Set(heroCredits)).join(' ');
+        }
+        const companyItem = document.querySelector('li[data-testid="title-details-companies"]');
+        if (companyItem) {
+            const companies = Array.from(companyItem.querySelectorAll('a'))
+                .map(a => a.textContent.trim())
+                .filter(Boolean);
+            if (companies.length) studio = Array.from(new Set(companies)).join(' ');
+        }
+        return { author, studio };
+    }
+
     function getTitleAndYear() {
         let title = document.querySelector('h1')?.innerText || '';
         title = title.replace(/\s*\(\d{4}\)\s*$/, '').trim();
@@ -30,7 +61,8 @@
             const match = document.querySelector('h1')?.innerText.match(/\((\d{4})\)/);
             if (match) year = match[1];
         }
-        return { title, year };
+        const { author, studio } = getCredits();
+        return { title, year, author, studio };
     }
 
     function getPosterUrl() {
@@ -120,7 +152,7 @@
         mainBtn.onclick = async (e) => {
             e.preventDefault();
             e.stopPropagation();
-            const { title, year } = getTitleAndYear();
+            const { title, year, author, studio } = getTitleAndYear();
             try {
                 const data = await storageGet(null);
                 const profiles = data.profiles || {};
@@ -134,8 +166,9 @@
                 }
                 const settings = normalizeSettings(data, matchingId);
                 const selectedEngine = R.getSelectedEngine(settings);
-                const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix);
-                window.open(R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode), '_blank');
+                const meta = { author, studio };
+                const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix, meta);
+                window.open(R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode, meta), '_blank');
             } catch (error) {
                 console.error('Error loading search settings:', error);
                 if (currentModal) { closeMenu(); return; }
@@ -226,6 +259,8 @@
     }
 
     function createModal(title, year, posterUrl) {
+        const { author, studio } = getTitleAndYear();
+        const meta = { author, studio };
         const t = {
             overlayBg: 'rgba(0,0,0,0.85)',
             bgColor: '#1a1a1a',
@@ -288,13 +323,13 @@
                     malQuickLink: settings.malQuickLink,
                     isApiUrl: (url) => (url || '').toLowerCase().includes('myanimelist.net')
                 };
-                const { items, resolve } = R.getMenuItems(title, year, profileId, settings, apiConfig);
+                const { items, resolve } = R.getMenuItems(title, year, profileId, settings, apiConfig, meta);
                 renderItemList(items);
                 resolve().then(updated => { renderItemList(updated); });
             } catch (error) {
                 console.error('Error loading menu settings:', error);
                 const fallbackSettings = normalizeSettings({}, profileId);
-                const fallback = R.getMenuItems(title, year, profileId, fallbackSettings, { apiField: 'malApiMode', searchFn: R._jikanSearchCached });
+                const fallback = R.getMenuItems(title, year, profileId, fallbackSettings, { apiField: 'malApiMode', searchFn: R._jikanSearchCached }, meta);
                 renderItemList(fallback.items);
             }
         }
@@ -370,15 +405,16 @@
         if (msg.type === "quickSearch") {
             (async () => {
                 try {
-                    const { title, year } = getTitleAndYear();
+                    const { title, year, author, studio } = getTitleAndYear();
                     const data = await storageGet(null);
                     const profiles = data.profiles || {};
                     const matchingId = findProfileIdForPage(profiles, window.location);
                     if (matchingId) {
                         const settings = normalizeSettings(data, matchingId);
                         const selectedEngine = R.getSelectedEngine(settings);
-                        const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix);
-                        const url = R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode);
+                        const meta = { author, studio };
+                        const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix, meta);
+                        const url = R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode, meta);
                         sendResponse({ url });
                     } else {
                         sendResponse({ error: true });

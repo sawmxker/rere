@@ -96,15 +96,20 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         if (!trimmed || trimmed === "__DEFAULT_ENGINE__") {
             return trimmed;
         }
-        const hasCustom = trimmed.includes("{title}") || trimmed.includes("{year}");
-        if (hasCustom) return trimmed;
-        return trimmed.includes("{query}") ? trimmed : `${trimmed}{query}`;
+        if (/\{(?:query|title|year|authors?|studios?|by)\}/i.test(trimmed)) return trimmed;
+        return `${trimmed}{query}`;
     }
 
     function getQueryText(mode) {
         switch (mode) {
             case "title":
                 return "Movie Title";
+            case "titleAuthor":
+                return "Movie Title Author Name";
+            case "titleStudio":
+                return "Movie Title Studio Name";
+            case "titleBy":
+                return "Movie Title Author Name";
             case "configured":
             case "titleYear":
             default:
@@ -122,17 +127,25 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         const queryText = [getQueryText(mode), suffix.trim()].filter(Boolean).join(" ");
         const sampleTitle = "Movie Title";
         const sampleYear = "2024";
+        const sampleAuthor = "Author Name";
+        const sampleStudio = "Studio Name";
         return ensureQueryPlaceholder(url)
-            .replace("{query}", encodeURIComponent(queryText.trim()))
-            .replace(/\{title\}/g, encodeURIComponent(sampleTitle))
-            .replace(/\{year\}/g, encodeURIComponent(sampleYear));
+            .replace(/\{query\}/gi, encodeURIComponent(queryText.trim()))
+            .replace(/\{title\}/gi, encodeURIComponent(sampleTitle))
+            .replace(/\{year\}/gi, encodeURIComponent(sampleYear))
+            .replace(/\{authors?\}/gi, encodeURIComponent(sampleAuthor))
+            .replace(/\{studios?\}/gi, encodeURIComponent(sampleStudio))
+            .replace(/\{by\}/gi, encodeURIComponent(sampleAuthor));
     }
 
     function replaceUrlPlaceholders(url, queryVal, titleVal, yearVal) {
         return url
-            .replace(/\{query\}/g, queryVal)
-            .replace(/\{title\}/g, titleVal)
-            .replace(/\{year\}/g, yearVal);
+            .replace(/\{query\}/gi, queryVal)
+            .replace(/\{title\}/gi, titleVal)
+            .replace(/\{year\}/gi, yearVal)
+            .replace(/\{authors?\}/gi, "")
+            .replace(/\{studios?\}/gi, "")
+            .replace(/\{by\}/gi, "");
     }
 
     function getOriginFromUrl(url) {
@@ -221,7 +234,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     }
 
     function normalizeQueryMode(mode, fallback = "titleYear") {
-        return ["title", "titleYear", "configured"].includes(mode) ? mode : fallback;
+        return ["title", "titleYear", "titleAuthor", "titleStudio", "titleBy", "configured"].includes(mode) ? mode : fallback;
     }
 
     function normalizeSearchEngine(raw, fallback = {}) {

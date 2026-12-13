@@ -85,6 +85,17 @@ or see the Development block below
 5. Configure per-site toggles, button labels, title modes, and more in Additional Settings.
 6. Drag to reorder engines and menu items. Click an engine icon to change it.
 
+### Query templates and placeholders
+The Query Template controls how `{query}` is assembled: `title`, `title+year`, `title+author`, `title+studio`, or `title+by` (author when available, otherwise studio). Search URLs may also use explicit placeholders that are filled independently of the template:
+
+- `{title}` — page title
+- `{year}` — release year
+- `{author}` — author (Goodreads, MAL manga) or director/creator (IMDb)
+- `{studio}` — studio (MAL anime) or production company (IMDb)
+- `{by}` — `{author}` when present, otherwise `{studio}`
+
+For example `https://www.google.com/search?q={title}+{author}` searches for "DearS PEACH‐PIT", which helps with titles that are otherwise hard to find.
+
 ---
 
 ## Permissions

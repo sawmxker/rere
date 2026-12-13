@@ -1,18 +1,19 @@
 window.__RERESHARED__ = (function () {
     'use strict';
 
+    const QUERY_MODES = ['title', 'titleYear', 'titleAuthor', 'titleStudio', 'titleBy', 'configured'];
+
     function ensureQueryPlaceholder(url) {
         const trimmed = (url || '').trim();
         if (!trimmed || trimmed === '__DEFAULT_ENGINE__') {
             return trimmed;
         }
-        const hasCustom = trimmed.includes('{title}') || trimmed.includes('{year}');
-        if (hasCustom) return trimmed;
-        return trimmed.includes('{query}') ? trimmed : `${trimmed}{query}`;
+        if (/\{(?:query|title|year|authors?|studios?|by)\}/i.test(trimmed)) return trimmed;
+        return `${trimmed}{query}`;
     }
 
     function normalizeQueryMode(mode, fallback = 'titleYear') {
-        return ['title', 'titleYear', 'configured'].includes(mode) ? mode : fallback;
+        return QUERY_MODES.includes(mode) ? mode : fallback;
     }
 
     function normalizeSearchEngine(raw, fallback = {}) {
@@ -56,13 +57,34 @@ window.__RERESHARED__ = (function () {
         return settings.searchEngines.find((engine) => engine.id === settings.searchEngineId) || settings.searchEngines[0];
     }
 
-    function buildQuery(title, year, mode, suffix = '') {
+    function buildQuery(title, year, mode, suffix = '', meta = {}) {
+        const author = (meta.author || '').trim();
+        const studio = (meta.studio || '').trim();
+        const by = author || studio;
         const effectiveMode = mode === 'configured' ? 'titleYear' : mode;
-        const yearPart = effectiveMode === 'title' ? '' : year || '';
-        return [title || '', yearPart, suffix].filter(Boolean).join(' ').trim();
+        let parts;
+        switch (effectiveMode) {
+            case 'title':
+                parts = [title];
+                break;
+            case 'titleAuthor':
+                parts = [title, author];
+                break;
+            case 'titleStudio':
+                parts = [title, studio];
+                break;
+            case 'titleBy':
+                parts = [title, by];
+                break;
+            case 'titleYear':
+            default:
+                parts = [title, year];
+                break;
+        }
+        return [...parts, suffix].filter(Boolean).join(' ').trim();
     }
 
-    function buildUrl(url, query, title, year, settings, mode) {
+    function buildUrl(url, query, title, year, settings, mode, meta = {}) {
         let targetUrl = url;
         let effectiveMode = mode;
         if (url === '__DEFAULT_ENGINE__') {
@@ -70,15 +92,21 @@ window.__RERESHARED__ = (function () {
             targetUrl = selectedEngine?.url || 'https://www.google.com/search?q={query}';
             effectiveMode = mode === 'configured' ? settings.searchQueryMode : mode;
         }
+        const author = (meta.author || '').trim();
+        const studio = (meta.studio || '').trim();
+        const by = author || studio;
         return ensureQueryPlaceholder(targetUrl)
-            .replace('{query}', encodeURIComponent(query))
-            .replace(/\{title\}/g, encodeURIComponent(title || ''))
-            .replace(/\{year\}/g, encodeURIComponent(year || ''));
+            .replace(/\{query\}/gi, encodeURIComponent(query))
+            .replace(/\{title\}/gi, encodeURIComponent(title || ''))
+            .replace(/\{year\}/gi, encodeURIComponent(year || ''))
+            .replace(/\{authors?\}/gi, encodeURIComponent(author))
+            .replace(/\{studios?\}/gi, encodeURIComponent(studio))
+            .replace(/\{by\}/gi, encodeURIComponent(by));
     }
 
     function extractTargetDomainFromQuery(url) {
         try {
-            const testUrl = url.replace(/\{query\}/g, "test").replace(/\{title\}/g, "test").replace(/\{year\}/g, "2000");
+            const testUrl = url.replace(/\{[^}]*\}/g, "test");
             const parsed = new URL(testUrl);
             const queryParams = new URLSearchParams(parsed.search);
             for (const param of ['q', 'query', 'p', 's']) {
@@ -113,7 +141,7 @@ window.__RERESHARED__ = (function () {
             return `${protocol}//${targetDomain}/favicon.ico`;
         }
         try {
-            const parsed = new URL(targetUrl.replace(/\{query\}/g, 'test').replace(/\{title\}/g, 'test').replace(/\{year\}/g, '2000'));
+            const parsed = new URL(targetUrl.replace(/\{[^}]*\}/g, 'test'));
             return `${parsed.origin}/favicon.ico`;
         } catch (error) {
             return '';
@@ -354,6 +382,7 @@ window.__RERESHARED__ = (function () {
         btnGroup.style.cssText = 'display:flex;gap:4px;flex-shrink:0;margin-left:auto;padding-left:12px;';
 
         const iconBtns = [];
+        const seenIconUrls = new Set();
         if (item.malApiUrl) {
             iconBtns.push({ svgPath: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z', title: 'Open on MyAnimeList (API)', url: item.malApiUrl });
         }
@@ -362,8 +391,17 @@ window.__RERESHARED__ = (function () {
         }
         iconBtns.push({ svgPath: 'M5 4h14v3h-5.5v13h-3V7H5V4z', title: 'Search by title only', url: item.urlTitle });
         iconBtns.push({ svgPath: 'M19 3h-1V1h-2v2H8V1H6v2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z', title: 'Search by title and year', url: item.urlTitleYear });
+        if (item.urlTitleAuthor && item.urlTitleAuthor !== item.urlTitle) {
+            iconBtns.push({ svgPath: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z', title: 'Search by title and author', url: item.urlTitleAuthor });
+        }
+        if (item.urlTitleStudio && item.urlTitleStudio !== item.urlTitle) {
+            iconBtns.push({ svgPath: 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z', title: 'Search by title and studio', url: item.urlTitleStudio });
+        }
 
         for (const ib of iconBtns) {
+            if (!ib.url) continue;
+            if (seenIconUrls.has(ib.url)) continue;
+            seenIconUrls.add(ib.url);
             const btn = createIconBtn(ib.svgPath, ib.title, ib.url, t);
             if (btn) {
                 btn.onclick = (e) => {
@@ -381,11 +419,15 @@ window.__RERESHARED__ = (function () {
         return container;
     }
 
-    function getMenuItems(title, year, overrideProfileId, settings, apiConfig) {
+    function getMenuItems(title, year, overrideProfileId, settings, apiConfig, meta = {}) {
         const apiField = apiConfig?.apiField || 'malApiMode';
         const apiSearchFn = apiConfig?.searchFn || _jikanSearchCached;
         const malQuickLink = apiConfig?.malQuickLink !== false;
         const isApiUrl = apiConfig?.isApiUrl || ((url) => (url || '').toLowerCase().includes('myanimelist.net'));
+        const metaInfo = {
+            author: (meta.author || '').trim(),
+            studio: (meta.studio || '').trim()
+        };
 
         const items = [];
         const apiTasks = [];
@@ -396,18 +438,24 @@ window.__RERESHARED__ = (function () {
         function processItem(rawItem) {
             const mode = rawItem.usesSelectedEngine && rawItem.queryMode === 'configured' ? settings.searchQueryMode : rawItem.queryMode;
             const suffix = rawItem.usesSelectedEngine && rawItem.queryMode === 'configured' ? settings.suffix : '';
-            const query = buildQuery(title, year, mode, suffix);
-            const titleQuery = buildQuery(title, year, 'title', '');
-            const titleYearQuery = buildQuery(title, year, 'titleYear', '');
-            const resolvedUrl = buildUrl(rawItem.url, query, title, year, settings, rawItem.queryMode);
-            const resolvedUrlTitle = buildUrl(rawItem.url, titleQuery, title, year, settings, rawItem.queryMode);
-            const resolvedUrlYear = buildUrl(rawItem.url, titleYearQuery, title, year, settings, rawItem.queryMode);
+            const query = buildQuery(title, year, mode, suffix, metaInfo);
+            const titleQuery = buildQuery(title, year, 'title', '', metaInfo);
+            const titleYearQuery = buildQuery(title, year, 'titleYear', '', metaInfo);
+            const titleAuthorQuery = buildQuery(title, year, 'titleAuthor', '', metaInfo);
+            const titleStudioQuery = buildQuery(title, year, 'titleStudio', '', metaInfo);
+            const resolvedUrl = buildUrl(rawItem.url, query, title, year, settings, rawItem.queryMode, metaInfo);
+            const resolvedUrlTitle = buildUrl(rawItem.url, titleQuery, title, year, settings, rawItem.queryMode, metaInfo);
+            const resolvedUrlYear = buildUrl(rawItem.url, titleYearQuery, title, year, settings, rawItem.queryMode, metaInfo);
 
             const normalItem = {
                 text: rawItem.name,
                 url: resolvedUrl,
                 urlTitle: resolvedUrlTitle,
                 urlTitleYear: resolvedUrlYear,
+                urlTitleAuthor: metaInfo.author
+                    ? buildUrl(rawItem.url, titleAuthorQuery, title, year, settings, rawItem.queryMode, metaInfo) : '',
+                urlTitleStudio: metaInfo.studio
+                    ? buildUrl(rawItem.url, titleStudioQuery, title, year, settings, rawItem.queryMode, metaInfo) : '',
                 iconUrl: rawItem.iconUrl || getFaviconUrl(rawItem.url, settings)
             };
             items.push(normalItem);

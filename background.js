@@ -69,10 +69,14 @@ function resolveUrl(itemUrl, data, query) {
     }
     let result = url
         .replace(/\{query\}/g, query)
-        .replace(/\{title\}/g, query);
+        .replace(/\{title\}/gi, query);
     if (result.includes('{year}')) {
-        result = result.replace(/\{year\}/g, '').replace(/&release_date=[^&]*/g, '');
+        result = result.replace(/\{year\}/gi, '').replace(/&release_date=[^&]*/g, '');
     }
+    result = result
+        .replace(/\{authors?\}/gi, '')
+        .replace(/\{studios?\}/gi, '')
+        .replace(/\{by\}/gi, '');
     return result;
 }
 

@@ -15,6 +15,20 @@
         return document.documentElement.classList.contains('dark-mode');
     }
 
+    function getInfoField(labelRe) {
+        const rows = document.querySelectorAll('.spaceit_pad');
+        for (const row of rows) {
+            const label = row.querySelector('.dark_text');
+            if (!label || !labelRe.test(label.textContent.trim())) continue;
+            const links = row.querySelectorAll('a');
+            const names = Array.from(links).map(a => a.textContent.trim()).filter(Boolean);
+            if (names.length) return names.join(' ');
+            const text = row.textContent.replace(label.textContent, '').trim();
+            if (text) return text;
+        }
+        return '';
+    }
+
     function getTitleAndYear() {
         let title = '';
         const titleEl = document.querySelector('h1.title-name strong') ||
@@ -84,7 +98,9 @@
                 }
             }
         }
-        return { title, year, englishTitle };
+        const author = getInfoField(/^authors?:/i);
+        const studio = getInfoField(/^studios?:/i);
+        return { title, year, englishTitle, author, studio };
     }
 
     function getPosterUrl() {
@@ -188,7 +204,7 @@
         mainBtn.onclick = async (e) => {
             e.preventDefault();
             e.stopPropagation();
-            const { title, year, englishTitle } = getTitleAndYear();
+            const { title, year, englishTitle, author, studio } = getTitleAndYear();
             try {
                 const data = await storageGet(null);
                 const profiles = data.profiles || {};
@@ -203,8 +219,8 @@
                 const settings = normalizeSettings(data, matchingId);
                 const selectedEngine = R.getSelectedEngine(settings);
                 const effectiveTitle = settings.searchTitleMode === 'english' && englishTitle ? englishTitle : title;
-                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);
-                window.open(R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode), '_blank');
+                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, { author, studio });
+                window.open(R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, { author, studio }), '_blank');
             } catch (error) {
                 console.error('MAL Search: Error loading settings:', error);
                 if (currentModal) { closeMenu(); return; }
@@ -257,6 +273,7 @@
     }
 
     function createModal(title, year, posterUrl, englishTitle) {
+        const { author, studio } = getTitleAndYear();
         const dark = isDarkMode();
         const t = {
             dark,
@@ -358,13 +375,13 @@
                     malQuickLink: false,
                     isApiUrl: (url) => (url || '').toLowerCase().includes('imdb.com')
                 };
-                const { items, resolve } = R.getMenuItems(ti, year, profileId, settings, apiConfig);
+                const { items, resolve } = R.getMenuItems(ti, year, profileId, settings, apiConfig, { author, studio });
                 renderItemList(items);
                 resolve().then(updated => { renderItemList(updated); });
             } catch (error) {
                 console.error('Error loading menu settings:', error);
                 const fallbackSettings = normalizeSettings({}, profileId);
-                const fallback = R.getMenuItems(ti, year, profileId, fallbackSettings, { apiField: 'imdbApiMode', searchFn: R._imdbSearchCached });
+                const fallback = R.getMenuItems(ti, year, profileId, fallbackSettings, { apiField: 'imdbApiMode', searchFn: R._imdbSearchCached }, { author, studio });
                 renderItemList(fallback.items);
             }
         }
@@ -446,15 +463,15 @@
         if (msg.type === "quickSearch") {
             (async () => {
                 try {
-                    const { title, year, englishTitle } = getTitleAndYear();
+                    const { title, year, englishTitle, author, studio } = getTitleAndYear();
                     const data = await storageGet(null);
                     const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
                     if (matchingId) {
                         const settings = normalizeSettings(data, matchingId);
                         const selectedEngine = R.getSelectedEngine(settings);
                         const effectiveTitle = settings.searchTitleMode === 'english' && englishTitle ? englishTitle : title;
-                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix);
-                        const url = R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode);
+                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, { author, studio });
+                        const url = R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, { author, studio });
                         sendResponse({ url });
                     } else {
                         sendResponse({ error: true });
