@@ -12,11 +12,11 @@ function normalizeSettings(raw) {
 
     let suffix = typeof raw.suffix === "string" ? raw.suffix : "watch";
     let searchQueryMode = raw.searchQueryMode === "title" ? "title" : "titleYear";
-    let activeProfileId = raw.activeProfileId || "";
+    let activeProfileId = raw.activeProfileId || Object.keys(raw.profiles || {})[0] || "";
     let profileCount = 0;
 
     if (raw.profiles) {
-        const profile = raw.profiles[activeProfileId] || raw.profiles["imdb"];
+        const profile = raw.profiles[activeProfileId] || raw.profiles[Object.keys(raw.profiles)[0]];
         if (profile) {
             suffix = typeof profile.suffix === "string" ? profile.suffix : suffix;
             searchQueryMode = profile.searchQueryMode === "title" ? "title" : "titleYear";

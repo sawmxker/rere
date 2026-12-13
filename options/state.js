@@ -15,14 +15,6 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         { id: "menu_rutracker", name: "Search RuTracker", url: "https://rutracker.org/forum/tracker.php?nm={query}", queryMode: "title", builtIn: true }
     ];
 
-    const DEFAULT_MAL_MENU_ITEMS = [
-        { id: "menu_search", name: "Search in new tab", url: "__DEFAULT_ENGINE__", queryMode: "titleYear", builtIn: true, usesSelectedEngine: true },
-        { id: "menu_youtube", name: "Search YouTube", url: "https://www.youtube.com/results?search_query={query}", queryMode: "title", builtIn: true },
-        { id: 'menu_imdb', name: 'Search IMDb', url: 'https://www.imdb.com/search/title/?title={title}&release_date={year}-01-01,{year}-12-31&adult=include', queryMode: 'title', builtIn: true, imdbApiMode: 'none' },
-        { id: "menu_archive", name: "Search Archive.org", url: "https://archive.org/search?tab=all&query={query}", queryMode: "title", builtIn: true },
-        { id: "menu_rutracker", name: "Search RuTracker", url: "https://rutracker.org/forum/tracker.php?nm={query}", queryMode: "title", builtIn: true }
-    ];
-
     const SITE_OPTIONS = [
         { value: "\u2014", label: "\u2014" },
         { value: "imdb", label: "imdb" },
@@ -31,48 +23,40 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         { value: "goodreads", label: "goodreads" }
     ];
 
-    const DEFAULT_PROFILES_CONFIG = [
-        { id: "imdb", name: "IMDb", site: "imdb", suffix: "watch", searchQueryMode: "titleYear", menuItems: DEFAULT_MENU_ITEMS.map(i => ({ ...i })), customEngines: [] },
-        { id: "mal-anime", name: "MAL anime", site: "mal-anime", suffix: "watch", searchQueryMode: "titleYear", menuItems: DEFAULT_MAL_MENU_ITEMS.map(i => ({ ...i })), customEngines: [] },
-        { id: "mal-manga", name: "MAL manga", site: "mal-manga", suffix: "read", searchQueryMode: "titleYear", menuItems: DEFAULT_MAL_MENU_ITEMS.map(i => ({ ...i })), customEngines: [] },
-        { id: "goodreads", name: "Goodreads", site: "goodreads", suffix: "read", searchQueryMode: "titleYear", menuItems: DEFAULT_MENU_ITEMS.map(i => ({ ...i })), customEngines: [] }
-    ];
+    const DEFAULT_PROFILE_ID = "default";
 
     const DEFAULT_SETTINGS = {
         suffix: "watch",
         searchEngineId: "google",
         searchQueryMode: "titleYear",
         searchEngines: DEFAULT_SEARCH_ENGINES,
-        menuItems: DEFAULT_MAL_MENU_ITEMS,
+        menuItems: DEFAULT_MENU_ITEMS,
         customEngines: []
     };
 
-    const DEFAULT_PROFILE_IDS = DEFAULT_PROFILES_CONFIG.map(p => p.id);
-
-    function cloneProfileConfig(config) {
+    function createEmptyProfile(id, name) {
         return {
-            ...config,
-            site: config.site || "\u2014",
-            menuItems: config.menuItems.map(i => ({ ...i })),
-            customEngines: config.customEngines.map(i => ({ ...i }))
+            id,
+            name: name || "Default",
+            site: "\u2014",
+            suffix: DEFAULT_SETTINGS.suffix,
+            searchQueryMode: DEFAULT_SETTINGS.searchQueryMode,
+            menuItems: [],
+            customEngines: []
         };
     }
 
     function createDefaultState() {
-        const profiles = {};
-        DEFAULT_PROFILES_CONFIG.forEach((cfg) => {
-            profiles[cfg.id] = cloneProfileConfig(cfg);
-        });
-        const imdb = profiles["imdb"];
+        const profile = createEmptyProfile(DEFAULT_PROFILE_ID, "Default");
         return {
-            suffix: imdb.suffix,
+            suffix: profile.suffix,
             searchEngineId: DEFAULT_SETTINGS.searchEngineId,
-            searchQueryMode: imdb.searchQueryMode,
+            searchQueryMode: profile.searchQueryMode,
             searchEngines: DEFAULT_SEARCH_ENGINES.map((item) => ({ ...item })),
-            menuItems: imdb.menuItems,
-            customEngines: imdb.customEngines,
-            profiles,
-            activeProfileId: "imdb",
+            menuItems: profile.menuItems,
+            customEngines: profile.customEngines,
+            profiles: { [DEFAULT_PROFILE_ID]: profile },
+            activeProfileId: DEFAULT_PROFILE_ID,
             emptyProfilesByDefault: true,
             collapseDefaultEngines: true,
             collapseQuickSearchMenu: false,
@@ -288,68 +272,45 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                 ? fallbackId
                 : next.searchEngines[0]?.id || DEFAULT_SETTINGS.searchEngineId;
         }
+        next.profiles = {};
         if (raw.profiles && typeof raw.profiles === "object") {
-            next.activeProfileId = DEFAULT_PROFILE_IDS.includes(raw.activeProfileId)
-                ? raw.activeProfileId : "imdb";
-            DEFAULT_PROFILES_CONFIG.forEach((def) => {
-                const existing = raw.profiles[def.id];
-                if (existing) {
-                    let migratedItems;
-                    if (Array.isArray(existing.menuItems) && existing.menuItems.length > 0) {
-                        migratedItems = existing.menuItems.map((item, index) => normalizeMenuItem(item, def.menuItems[index] || def.menuItems[0]));
-                        if (def.id.startsWith("mal-")) {
-                            migratedItems = migratedItems.filter(i => i.id !== "menu_mal");
-                            if (!migratedItems.some(i => i.id === "menu_imdb")) {
-                                migratedItems.unshift({
-                                    id: "menu_imdb", name: "Search IMDb",
-                                    url: "https://www.imdb.com/find/?q={query}", queryMode: "titleYear",
-                                    builtIn: true, imdbApiMode: "none", usesSelectedEngine: false, iconUrl: ""
-                                });
-                            }
-                        }
-                    } else {
-                        migratedItems = def.menuItems.map(i => ({ ...i }));
-                    }
-                    next.profiles[def.id] = {
-                        id: def.id, name: existing.name || def.name,
-                        site: SITE_OPTIONS.some(s => s.value === existing.site) ? existing.site : (def.site || "\u2014"),
-                        suffix: typeof existing.suffix === "string" ? existing.suffix : def.suffix,
-                        searchQueryMode: normalizeQueryMode(existing.searchQueryMode, def.searchQueryMode),
-                        menuItems: migratedItems,
-                        customEngines: Array.isArray(existing.customEngines)
-                            ? existing.customEngines.map(normalizeCustomEngine) : []
-                    };
-                }
-            });
             Object.keys(raw.profiles).forEach((id) => {
-                if (!DEFAULT_PROFILE_IDS.includes(id) && raw.profiles[id]) {
-                    const rp = raw.profiles[id];
-                    next.profiles[id] = {
-                        id, name: rp.name || id,
-                        site: SITE_OPTIONS.some(s => s.value === rp.site) ? rp.site : "\u2014",
-                        suffix: typeof rp.suffix === "string" ? rp.suffix : DEFAULT_SETTINGS.suffix,
-                        searchQueryMode: normalizeQueryMode(rp.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode),
-                        menuItems: Array.isArray(rp.menuItems)
-                            ? rp.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[0])) : [],
-                        customEngines: Array.isArray(rp.customEngines)
-                            ? rp.customEngines.map(normalizeCustomEngine) : []
-                    };
-                }
+                const rp = raw.profiles[id];
+                if (!rp) return;
+                next.profiles[id] = {
+                    id,
+                    name: rp.name || id,
+                    site: SITE_OPTIONS.some(s => s.value === rp.site) ? rp.site : "\u2014",
+                    suffix: typeof rp.suffix === "string" ? rp.suffix : DEFAULT_SETTINGS.suffix,
+                    searchQueryMode: normalizeQueryMode(rp.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode),
+                    menuItems: Array.isArray(rp.menuItems)
+                        ? rp.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
+                        : [],
+                    customEngines: Array.isArray(rp.customEngines)
+                        ? rp.customEngines.map(normalizeCustomEngine) : []
+                };
             });
-        } else {
-            const rawMenuItems = Array.isArray(raw.menuItems) && raw.menuItems.length > 0
-                ? raw.menuItems : DEFAULT_MENU_ITEMS;
-            const rawCustomEngines = Array.isArray(raw.customEngines) ? raw.customEngines : [];
-            const migratedMenuItems = rawMenuItems.map((item, index) =>
-                normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0])
-            );
-            const migratedCustomEngines = rawCustomEngines.map(normalizeCustomEngine);
-            next.profiles["imdb"].suffix = typeof raw.suffix === "string" ? raw.suffix : DEFAULT_SETTINGS.suffix;
-            next.profiles["imdb"].searchQueryMode = normalizeQueryMode(raw.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode);
-            next.profiles["imdb"].menuItems = migratedMenuItems;
-            next.profiles["imdb"].customEngines = migratedCustomEngines;
-            next.activeProfileId = "imdb";
         }
+        if (Object.keys(next.profiles).length === 0) {
+            const profile = createEmptyProfile(DEFAULT_PROFILE_ID, "Default");
+            const hasLegacyFields = Array.isArray(raw.menuItems) || Array.isArray(raw.customEngines) ||
+                typeof raw.suffix === "string" || typeof raw.searchQueryMode === "string";
+            if (hasLegacyFields) {
+                const rawMenuItems = Array.isArray(raw.menuItems) && raw.menuItems.length > 0
+                    ? raw.menuItems : DEFAULT_MENU_ITEMS;
+                const rawCustomEngines = Array.isArray(raw.customEngines) ? raw.customEngines : [];
+                profile.suffix = typeof raw.suffix === "string" ? raw.suffix : DEFAULT_SETTINGS.suffix;
+                profile.searchQueryMode = normalizeQueryMode(raw.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode);
+                profile.menuItems = rawMenuItems.map((item, index) =>
+                    normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0])
+                );
+                profile.customEngines = rawCustomEngines.map(normalizeCustomEngine);
+            }
+            next.profiles[DEFAULT_PROFILE_ID] = profile;
+        }
+        next.activeProfileId = next.profiles[raw.activeProfileId]
+            ? raw.activeProfileId
+            : Object.keys(next.profiles)[0];
         if (typeof raw.emptyProfilesByDefault === "boolean") next.emptyProfilesByDefault = raw.emptyProfilesByDefault;
         if (typeof raw.collapseDefaultEngines === "boolean") next.collapseDefaultEngines = raw.collapseDefaultEngines;
         if (typeof raw.collapseQuickSearchMenu === "boolean") next.collapseQuickSearchMenu = raw.collapseQuickSearchMenu;
@@ -466,7 +427,6 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         return nextItems;
     }
 
-    let _activeProfileId = "imdb";
     let _searchEngines = DEFAULT_SEARCH_ENGINES;
 
     let state = null;
@@ -480,7 +440,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
 
     function getActiveProfile() {
         if (!state || !state.profiles) return null;
-        return state.profiles[state.activeProfileId] || state.profiles["imdb"] || state.profiles[Object.keys(state.profiles)[0]];
+        return state.profiles[state.activeProfileId] || state.profiles[Object.keys(state.profiles)[0]] || null;
     }
 
     function saveCurrentProfileToState() {
@@ -587,9 +547,9 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     }
 
     return {
-        DEFAULT_SEARCH_ENGINES, DEFAULT_MENU_ITEMS, DEFAULT_MAL_MENU_ITEMS,
-        SITE_OPTIONS, DEFAULT_PROFILES_CONFIG, DEFAULT_SETTINGS, DEFAULT_PROFILE_IDS,
-        cloneProfileConfig, createDefaultState, makeId,
+        DEFAULT_SEARCH_ENGINES, DEFAULT_MENU_ITEMS,
+        SITE_OPTIONS, DEFAULT_SETTINGS, DEFAULT_PROFILE_ID,
+        createEmptyProfile, createDefaultState, makeId,
         ensureQueryPlaceholder, getQueryText, buildSearchUrl,
         replaceUrlPlaceholders, getOriginFromUrl, extractTargetDomainFromQuery,
         getFaviconUrl, extractDomainsFromUrl, isValidHttpUrl,

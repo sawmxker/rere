@@ -498,7 +498,10 @@ window.__RERESHARED__ = (function () {
 
         if (data.profiles) {
             const profileId = getProfileIdForHost();
-            const profile = data.profiles[profileId];
+            const profile = data.profiles[profileId] ||
+                Object.values(data.profiles).find((p) => p && p.site === profileId) ||
+                data.profiles[data.activeProfileId] ||
+                data.profiles[Object.keys(data.profiles)[0]];
             if (profile) {
                 suffix = typeof profile.suffix === 'string' ? profile.suffix : suffix;
                 searchQueryMode = normalizeQueryMode(profile.searchQueryMode, searchQueryMode);

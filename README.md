@@ -27,7 +27,7 @@ It adds a quick search button directly to movie, TV show, anime, manga, and book
 ## Features
 
 - Quick search from **IMDb**, **MyAnimeList**, and **Goodreads** by title on your preferred resources
-- Profile system — separate search configurations for IMDb, MAL Anime, MAL Manga, and Goodreads
+- Profile system — separate search configurations you can assign to supported sites
 - Per-site enable toggles and custom button labels
 - Context menu search — right-click selected text on any page
 - Customizable search parameters with your own search engines and suffixes
@@ -77,7 +77,7 @@ or see the Development block below
 
 ### Settings
 1. Open Settings.
-2. Create profiles for IMDb, MAL Anime, MAL Manga, or Goodreads.
+2. Create profiles and assign them to IMDb, MAL Anime, MAL Manga, or Goodreads as needed.
 3. Add Default Search Engines; they will open when you click the Search button.
    example: `https://www.perplexity.ai/search/?q={query}`
 4. Add Quick Search Menu Items; they will be available in the dropdown.
