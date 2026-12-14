@@ -62,6 +62,39 @@
         return '';
     }
 
+    function getSeriesAndVolume(title) {
+        let series = '';
+        let vol = '';
+        const titleMatch = (title || '').match(/^(.*?),\s*((?:Vol(?:ume)?\.?|Book)\s*[\w.-]+)/i);
+        if (titleMatch) {
+            series = titleMatch[1].trim();
+            vol = titleMatch[2].trim();
+        }
+        const heading = document.querySelector('h3[aria-label*=" in the "][aria-label$=" series"]');
+        if (heading) {
+            const label = heading.getAttribute('aria-label') || '';
+            const match = label.match(/^Book\s+(.+?)\s+in\s+the\s+(.+?)\s+series$/i);
+            if (match) {
+                if (!series) series = match[2].trim();
+                if (!vol) vol = `Vol. ${match[1].trim()}`;
+            }
+        }
+        if (!series || !vol) {
+            for (const item of document.querySelectorAll('.DescListItem')) {
+                const dt = item.querySelector('dt');
+                if (!dt || dt.textContent.trim() !== 'Series') continue;
+                const link = item.querySelector('dd a');
+                if (!series && link) series = link.textContent.trim();
+                if (!vol) {
+                    const num = item.querySelector('dd')?.textContent.match(/#\s*([\w.-]+)/);
+                    if (num) vol = `Vol. ${num[1]}`;
+                }
+                break;
+            }
+        }
+        return { series, vol };
+    }
+
     function getTitleAndYear() {
         let title = '';
         const titleEl = document.querySelector('h1[aria-label^="Book title:"]') ||
@@ -86,7 +119,8 @@
             const match = pubInfo.innerText.match(/\b(19|20)\d{2}\b/);
             if (match) year = match[0];
         }
-        return { title, originalTitle, year, author: getAuthors(), studio: '' };
+        const { series, vol } = getSeriesAndVolume(title);
+        return { title, originalTitle, year, author: getAuthors(), studio: '', series, vol };
     }
 
     function getPosterUrl() {
@@ -171,7 +205,7 @@
         mainBtn.onclick = async (e) => {
             e.preventDefault();
             e.stopPropagation();
-            const { title, originalTitle, year, author } = getTitleAndYear();
+            const { title, originalTitle, year, author, series, vol } = getTitleAndYear();
             try {
                 const data = await storageGet(null);
                 const profiles = data.profiles || {};
@@ -186,8 +220,8 @@
                 const settings = normalizeSettings(data, matchingId);
                 const effectiveTitle = settings.searchTitleMode === 'original' && originalTitle ? originalTitle : title;
                 const selectedEngine = R.getSelectedEngine(settings);
-                const meta = { author, studio: '' };
-                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, meta);
+                const meta = { author, studio: '', series, vol };
+                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, meta);
                 window.open(R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, meta), '_blank');
             } catch (error) {
                 console.error('GR Search: Error loading settings:', error);
@@ -266,8 +300,8 @@
     }
 
     function createModal(title, originalTitle, year, posterUrl) {
-        const { author } = getTitleAndYear();
-        const meta = { author, studio: '' };
+        const { author, series, vol } = getTitleAndYear();
+        const meta = { author, studio: '', series, vol };
         const t = GOODREADS_THEME;
 
         const structure = R.createModalStructure(title, year, posterUrl, t);
@@ -428,15 +462,15 @@
         if (msg.type === "quickSearch") {
             (async () => {
                 try {
-                    const { title, originalTitle, year, author } = getTitleAndYear();
+                    const { title, originalTitle, year, author, series, vol } = getTitleAndYear();
                     const data = await storageGet(null);
                     const matchingId = findProfileIdForPage(data.profiles || {}, window.location);
                     if (matchingId) {
                         const settings = normalizeSettings(data, matchingId);
                         const effectiveTitle = settings.searchTitleMode === 'original' && originalTitle ? originalTitle : title;
                         const selectedEngine = R.getSelectedEngine(settings);
-                        const meta = { author, studio: '' };
-                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, meta);
+                        const meta = { author, studio: '', series, vol };
+                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, meta);
                         const url = R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, meta);
                         sendResponse({ url });
                     } else {

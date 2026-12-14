@@ -76,7 +76,9 @@ function resolveUrl(itemUrl, data, query) {
     result = result
         .replace(/\{authors?\}/gi, '')
         .replace(/\{studios?\}/gi, '')
-        .replace(/\{by\}/gi, '');
+        .replace(/\{by\}/gi, '')
+        .replace(/\{series\}/gi, '')
+        .replace(/\{vol(?:ume)?\}/gi, '');
     return result;
 }
 
@@ -523,8 +525,7 @@ browser.commands.onCommand.addListener(async (command) => {
       const selected = (results[0] || "").trim();
       if (selected) {
         const data = await storageGet(null);
-        const suffix = data.suffix || "";
-        const rawQuery = selected + (suffix ? " " + suffix : "");
+        const rawQuery = selected;
         const url = resolveUrl("__DEFAULT_ENGINE__", data, encodeURIComponent(rawQuery));
         if (url) browser.tabs.create({ url });
       }

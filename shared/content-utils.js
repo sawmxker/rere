@@ -1,14 +1,14 @@
 window.__RERESHARED__ = (function () {
     'use strict';
 
-    const QUERY_MODES = ['title', 'titleYear', 'titleAuthor', 'titleStudio', 'titleBy', 'configured'];
+    const QUERY_MODES = ['title', 'titleYear', 'titleAuthor', 'titleStudio', 'titleBy', 'series', 'configured'];
 
     function ensureQueryPlaceholder(url) {
         const trimmed = (url || '').trim();
         if (!trimmed || trimmed === '__DEFAULT_ENGINE__') {
             return trimmed;
         }
-        if (/\{(?:query|title|year|authors?|studios?|by)\}/i.test(trimmed)) return trimmed;
+        if (/\{(?:query|title|year|authors?|studios?|by|series|vol(?:ume)?)\}/i.test(trimmed)) return trimmed;
         return `${trimmed}{query}`;
     }
 
@@ -61,6 +61,8 @@ window.__RERESHARED__ = (function () {
         const author = (meta.author || '').trim();
         const studio = (meta.studio || '').trim();
         const by = author || studio;
+        const series = (meta.series || '').trim();
+        const vol = (meta.vol || '').trim();
         const effectiveMode = mode === 'configured' ? 'titleYear' : mode;
         let parts;
         switch (effectiveMode) {
@@ -76,12 +78,15 @@ window.__RERESHARED__ = (function () {
             case 'titleBy':
                 parts = [title, by];
                 break;
+            case 'series':
+                parts = [series || title];
+                break;
             case 'titleYear':
             default:
                 parts = [title, year];
                 break;
         }
-        return [...parts, suffix].filter(Boolean).join(' ').trim();
+        return [...parts].filter(Boolean).join(' ').trim();
     }
 
     function buildUrl(url, query, title, year, settings, mode, meta = {}) {
@@ -95,13 +100,17 @@ window.__RERESHARED__ = (function () {
         const author = (meta.author || '').trim();
         const studio = (meta.studio || '').trim();
         const by = author || studio;
+        const series = (meta.series || '').trim();
+        const vol = (meta.vol || '').trim();
         return ensureQueryPlaceholder(targetUrl)
             .replace(/\{query\}/gi, encodeURIComponent(query))
             .replace(/\{title\}/gi, encodeURIComponent(title || ''))
             .replace(/\{year\}/gi, encodeURIComponent(year || ''))
             .replace(/\{authors?\}/gi, encodeURIComponent(author))
             .replace(/\{studios?\}/gi, encodeURIComponent(studio))
-            .replace(/\{by\}/gi, encodeURIComponent(by));
+            .replace(/\{by\}/gi, encodeURIComponent(by))
+            .replace(/\{series\}/gi, encodeURIComponent(series))
+            .replace(/\{vol(?:ume)?\}/gi, encodeURIComponent(vol));
     }
 
     function extractTargetDomainFromQuery(url) {
@@ -397,6 +406,10 @@ window.__RERESHARED__ = (function () {
         if (item.urlTitleStudio && item.urlTitleStudio !== item.urlTitle) {
             iconBtns.push({ svgPath: 'M12 7V3H2v18h20V7H12zM6 19H4v-2h2v2zm0-4H4v-2h2v2zm0-4H4V9h2v2zm0-4H4V5h2v2zm4 12H8v-2h2v2zm0-4H8v-2h2v2zm0-4H8V9h2v2zm0-4H8V5h2v2zm10 12h-8v-2h2v-2h-2v-2h2v-2h-2V9h8v10zm-2-8h-2v2h2v-2zm0 4h-2v2h2v-2z', title: 'Search by title and studio', url: item.urlTitleStudio });
         }
+        if (item.urlSeries && item.urlSeries !== item.urlTitle) {
+            iconBtns.push({ svgPath: 'M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-1 9h-4v4h-2v-4H9V9h4V5h2v4h4v2z', title: 'Search by series only', url: item.urlSeries });
+        }
+
 
         for (const ib of iconBtns) {
             if (!ib.url) continue;
@@ -426,7 +439,9 @@ window.__RERESHARED__ = (function () {
         const isApiUrl = apiConfig?.isApiUrl || ((url) => (url || '').toLowerCase().includes('myanimelist.net'));
         const metaInfo = {
             author: (meta.author || '').trim(),
-            studio: (meta.studio || '').trim()
+            studio: (meta.studio || '').trim(),
+            series: (meta.series || '').trim(),
+            vol: (meta.vol || '').trim()
         };
 
         const items = [];
@@ -437,12 +452,12 @@ window.__RERESHARED__ = (function () {
 
         function processItem(rawItem) {
             const mode = rawItem.usesSelectedEngine && rawItem.queryMode === 'configured' ? settings.searchQueryMode : rawItem.queryMode;
-            const suffix = rawItem.usesSelectedEngine && rawItem.queryMode === 'configured' ? settings.suffix : '';
-            const query = buildQuery(title, year, mode, suffix, metaInfo);
+            const query = buildQuery(title, year, mode, '', metaInfo);
             const titleQuery = buildQuery(title, year, 'title', '', metaInfo);
             const titleYearQuery = buildQuery(title, year, 'titleYear', '', metaInfo);
             const titleAuthorQuery = buildQuery(title, year, 'titleAuthor', '', metaInfo);
             const titleStudioQuery = buildQuery(title, year, 'titleStudio', '', metaInfo);
+            const seriesQuery = buildQuery(title, year, 'series', '', metaInfo);
             const resolvedUrl = buildUrl(rawItem.url, query, title, year, settings, rawItem.queryMode, metaInfo);
             const resolvedUrlTitle = buildUrl(rawItem.url, titleQuery, title, year, settings, rawItem.queryMode, metaInfo);
             const resolvedUrlYear = buildUrl(rawItem.url, titleYearQuery, title, year, settings, rawItem.queryMode, metaInfo);
@@ -456,6 +471,8 @@ window.__RERESHARED__ = (function () {
                     ? buildUrl(rawItem.url, titleAuthorQuery, title, year, settings, rawItem.queryMode, metaInfo) : '',
                 urlTitleStudio: metaInfo.studio
                     ? buildUrl(rawItem.url, titleStudioQuery, title, year, settings, rawItem.queryMode, metaInfo) : '',
+                urlSeries: metaInfo.series
+                    ? buildUrl(rawItem.url, seriesQuery, title, year, settings, rawItem.queryMode, metaInfo) : '',
                 iconUrl: rawItem.iconUrl || getFaviconUrl(rawItem.url, settings)
             };
             items.push(normalItem);
@@ -535,7 +552,7 @@ window.__RERESHARED__ = (function () {
             searchEngineId = searchEngines[0]?.id || 'google';
         }
 
-        let suffix = typeof data.suffix === 'string' ? data.suffix : 'watch';
+        let suffix = '';
         let searchQueryMode = normalizeQueryMode(data.searchQueryMode, 'titleYear');
         let menuItems = Array.isArray(data.menuItems) && data.menuItems.length > 0
             ? data.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
@@ -554,7 +571,7 @@ window.__RERESHARED__ = (function () {
                 data.profiles[data.activeProfileId] ||
                 data.profiles[Object.keys(data.profiles)[0]];
             if (profile) {
-                suffix = typeof profile.suffix === 'string' ? profile.suffix : suffix;
+                suffix = '';
                 searchQueryMode = normalizeQueryMode(profile.searchQueryMode, searchQueryMode);
                 menuItems = Array.isArray(profile.menuItems)
                     ? profile.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
@@ -566,7 +583,7 @@ window.__RERESHARED__ = (function () {
         }
 
         const result = {
-            suffix,
+            suffix: '',
             searchEngineId,
             searchQueryMode,
             searchEngines,

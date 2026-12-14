@@ -38,7 +38,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     const DEFAULT_PROFILE_ID = "default";
 
     const DEFAULT_SETTINGS = {
-        suffix: "watch",
+        suffix: "",
         searchEngineId: "google",
         searchQueryMode: "titleYear",
         searchEngines: DEFAULT_SEARCH_ENGINES,
@@ -51,7 +51,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             id,
             name: name || "Default",
             site: "",
-            suffix: DEFAULT_SETTINGS.suffix,
+            suffix: "",
             searchQueryMode: DEFAULT_SETTINGS.searchQueryMode,
             menuItems: [],
             customEngines: []
@@ -61,7 +61,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     function createDefaultState() {
         const profile = createEmptyProfile(DEFAULT_PROFILE_ID, "Default");
         return {
-            suffix: profile.suffix,
+            suffix: "",
             searchEngineId: DEFAULT_SETTINGS.searchEngineId,
             searchQueryMode: profile.searchQueryMode,
             searchEngines: DEFAULT_SEARCH_ENGINES.map((item) => ({ ...item })),
@@ -96,7 +96,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         if (!trimmed || trimmed === "__DEFAULT_ENGINE__") {
             return trimmed;
         }
-        if (/\{(?:query|title|year|authors?|studios?|by)\}/i.test(trimmed)) return trimmed;
+        if (/\{(?:query|title|year|authors?|studios?|by|series|vol(?:ume)?)\}/i.test(trimmed)) return trimmed;
         return `${trimmed}{query}`;
     }
 
@@ -110,6 +110,8 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                 return "Movie Title Studio Name";
             case "titleBy":
                 return "Movie Title Author Name";
+            case "series":
+                return "Book Series";
             case "configured":
             case "titleYear":
             default:
@@ -124,18 +126,22 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             url = selected.url;
             mode = mode === "configured" ? state.searchQueryMode : mode;
         }
-        const queryText = [getQueryText(mode), suffix.trim()].filter(Boolean).join(" ");
+        const queryText = getQueryText(mode);
         const sampleTitle = "Movie Title";
         const sampleYear = "2024";
         const sampleAuthor = "Author Name";
         const sampleStudio = "Studio Name";
+        const sampleSeries = "Book Series";
+        const sampleVol = "Vol. 2";
         return ensureQueryPlaceholder(url)
             .replace(/\{query\}/gi, encodeURIComponent(queryText.trim()))
             .replace(/\{title\}/gi, encodeURIComponent(sampleTitle))
             .replace(/\{year\}/gi, encodeURIComponent(sampleYear))
             .replace(/\{authors?\}/gi, encodeURIComponent(sampleAuthor))
             .replace(/\{studios?\}/gi, encodeURIComponent(sampleStudio))
-            .replace(/\{by\}/gi, encodeURIComponent(sampleAuthor));
+            .replace(/\{by\}/gi, encodeURIComponent(sampleAuthor))
+            .replace(/\{series\}/gi, encodeURIComponent(sampleSeries))
+            .replace(/\{vol(?:ume)?\}/gi, encodeURIComponent(sampleVol));
     }
 
     function replaceUrlPlaceholders(url, queryVal, titleVal, yearVal) {
@@ -145,7 +151,9 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             .replace(/\{year\}/gi, yearVal)
             .replace(/\{authors?\}/gi, "")
             .replace(/\{studios?\}/gi, "")
-            .replace(/\{by\}/gi, "");
+            .replace(/\{by\}/gi, "")
+            .replace(/\{series\}/gi, "")
+            .replace(/\{vol(?:ume)?\}/gi, "");
     }
 
     function getOriginFromUrl(url) {
@@ -234,7 +242,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     }
 
     function normalizeQueryMode(mode, fallback = "titleYear") {
-        return ["title", "titleYear", "titleAuthor", "titleStudio", "titleBy", "configured"].includes(mode) ? mode : fallback;
+        return ["title", "titleYear", "titleAuthor", "titleStudio", "titleBy", "series", "configured"].includes(mode) ? mode : fallback;
     }
 
     function normalizeSearchEngine(raw, fallback = {}) {
@@ -306,7 +314,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                     id,
                     name: rp.name || id,
                     site: normalizeProfileSite(rp.site),
-                    suffix: typeof rp.suffix === "string" ? rp.suffix : DEFAULT_SETTINGS.suffix,
+                    suffix: "", 
                     searchQueryMode: normalizeQueryMode(rp.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode),
                     menuItems: Array.isArray(rp.menuItems)
                         ? rp.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
@@ -319,12 +327,12 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         if (Object.keys(next.profiles).length === 0) {
             const profile = createEmptyProfile(DEFAULT_PROFILE_ID, "Default");
             const hasLegacyFields = Array.isArray(raw.menuItems) || Array.isArray(raw.customEngines) ||
-                typeof raw.suffix === "string" || typeof raw.searchQueryMode === "string";
+                typeof raw.searchQueryMode === "string";
             if (hasLegacyFields) {
                 const rawMenuItems = Array.isArray(raw.menuItems) && raw.menuItems.length > 0
                     ? raw.menuItems : DEFAULT_MENU_ITEMS;
                 const rawCustomEngines = Array.isArray(raw.customEngines) ? raw.customEngines : [];
-                profile.suffix = typeof raw.suffix === "string" ? raw.suffix : DEFAULT_SETTINGS.suffix;
+                profile.suffix = "";
                 profile.searchQueryMode = normalizeQueryMode(raw.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode);
                 profile.menuItems = rawMenuItems.map((item, index) =>
                     normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0])
@@ -353,7 +361,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         if (raw.searchTitleModeGR === "edition" || raw.searchTitleModeGR === "original") next.searchTitleModeGR = raw.searchTitleModeGR;
         const active = next.profiles[next.activeProfileId];
         if (active) {
-            next.suffix = active.suffix;
+            next.suffix = "";
             next.searchQueryMode = active.searchQueryMode;
             next.menuItems = active.menuItems;
             next.customEngines = active.customEngines;
@@ -364,7 +372,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     function serializeSettings() {
         const profile = getActiveProfile();
         if (profile) {
-            profile.suffix = state.suffix;
+            profile.suffix = "";
             profile.searchQueryMode = state.searchQueryMode;
             profile.menuItems = state.menuItems;
             profile.customEngines = state.customEngines;
@@ -374,7 +382,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             const p = state.profiles[id];
             serializedProfiles[id] = {
                 id: p.id, name: p.name, site: normalizeProfileSite(p.site),
-                suffix: p.suffix, searchQueryMode: p.searchQueryMode,
+                suffix: "", searchQueryMode: p.searchQueryMode,
                 menuItems: p.menuItems.map((item) => ({
                     id: item.id, name: item.name.trim(),
                     url: item.usesSelectedEngine ? "__DEFAULT_ENGINE__" : ensureQueryPlaceholder(item.url),
@@ -405,7 +413,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             })),
             activeProfileId: state.activeProfileId,
             profiles: serializedProfiles,
-            suffix: state.suffix,
+            suffix: "",
             searchQueryMode: state.searchQueryMode,
             menuItems: state.menuItems.map((item) => ({
                 id: item.id, name: item.name.trim(),
@@ -471,7 +479,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     function saveCurrentProfileToState() {
         const profile = getActiveProfile();
         if (!profile) return;
-        profile.suffix = state.suffix;
+        profile.suffix = "";
         profile.searchQueryMode = state.searchQueryMode;
         profile.menuItems = state.menuItems;
         profile.customEngines = state.customEngines;
@@ -479,7 +487,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
 
     function loadProfileIntoState(profile) {
         if (!profile) return;
-        state.suffix = profile.suffix;
+        state.suffix = "";
         state.searchQueryMode = profile.searchQueryMode;
         state.menuItems = profile.menuItems;
         state.customEngines = profile.customEngines;
@@ -507,7 +515,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     function isProfileDuplicate(profile) {
         const normalized = {
             site: normalizeProfileSite(profile.site),
-            suffix: typeof profile.suffix === "string" ? profile.suffix : state.suffix,
+            suffix: "",
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
                 ? profile.menuItems.map(m => normalizeMenuItem(m, DEFAULT_MENU_ITEMS[0])) : null,
@@ -516,7 +524,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         };
         const needle = JSON.stringify(normalized);
         return Object.values(state.profiles).some(p => {
-            const existing = { site: normalizeProfileSite(p.site), suffix: p.suffix, searchQueryMode: p.searchQueryMode, menuItems: p.menuItems, customEngines: p.customEngines };
+            const existing = { site: normalizeProfileSite(p.site), suffix: "", searchQueryMode: p.searchQueryMode, menuItems: p.menuItems, customEngines: p.customEngines };
             return JSON.stringify(existing) === needle;
         });
     }
@@ -534,7 +542,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         state.profiles[newId] = {
             id: newId, name: newName,
             site: normalizeProfileSite(profile.site),
-            suffix: typeof profile.suffix === "string" ? profile.suffix : state.suffix,
+            suffix: "",
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
                 ? profile.menuItems.map(m => normalizeMenuItem(m, DEFAULT_MENU_ITEMS[0]))

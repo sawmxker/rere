@@ -27,10 +27,10 @@ It adds a quick search button directly to movie, TV show, anime, manga, and book
 ## Features
 
 - Quick search from **IMDb**, **MyAnimeList**, and **Goodreads** by title on your preferred resources
-- Profile system — separate search configurations bound to any domain or page path
+- Profile system — separate search sources bound to any domain or page path
 - Per-site enable toggles and custom button labels
 - Context menu search — right-click selected text on any page
-- Customizable search parameters with your own search engines and suffixes
+- Customizable search parameters with your own search engines and query templates
 - Export/import settings via JSON file or encoded link
 - Drag-and-drop reordering of search engines and menu items
 - Icon picker for custom favicons per search engine
@@ -57,17 +57,17 @@ or see the Development block below
 
 ### On IMDb page
 1. Open any IMDb page for a movie, TV series, game, etc.
-2. Click the Search button for a quick search. A new tab will open with the title from the page + year + query suffix.
+2. Click the Search button for a quick search.
 3. Click the drop-down list to the right of the button. Select the item you prefer from the Quick Search Menu.
 
 ### On MyAnimeList page
 1. Open any anime (`/anime/`) or manga (`/manga/`) page.
-2. Click the "reré: search" button. A new tab will open with the title + year + query suffix.
+2. Click the "reré: search" button. A new tab will open with your search.
 3. Click the drop-down list to the right of the button for the Quick Search Menu.
 
 ### On Goodreads page
 1. Open any book page.
-2. Click the "reré: search" button. A new tab will open with the title + year + query suffix.
+2. Click the "reré: search" button. A new tab will open with your search.
 3. Click the drop-down list to the right of the button for the Quick Search Menu.
 
 ### Context menu
@@ -86,15 +86,17 @@ or see the Development block below
 6. Drag to reorder engines and menu items. Click an engine icon to change it.
 
 ### Query templates and placeholders
-The Query Template controls how `{query}` is assembled: `title`, `title+year`, `title+author`, `title+studio`, or `title+by` (author when available, otherwise studio). Search URLs may also use explicit placeholders that are filled independently of the template:
+The Query Template controls how `{query}` is assembled: `title`, `title+year`, `title+author`, `title+studio`, `title+by` (author when available, otherwise studio), or `series`. Search URLs may also use explicit placeholders that are filled independently of the template:
 
 - `{title}` — page title
 - `{year}` — release year
 - `{author}` — author (Goodreads, MAL manga) or director/creator (IMDb)
 - `{studio}` — studio (MAL anime) or production company (IMDb)
 - `{by}` — `{author}` when present, otherwise `{studio}`
+- `{series}` — book series name on Goodreads (e.g. `DearS`)
+- `{vol}` — volume label on Goodreads (e.g. `Vol. 2`)
 
-For example `https://www.google.com/search?q={title}+{author}` searches for "DearS PEACH‐PIT", which helps with titles that are otherwise hard to find.
+For example `https://www.google.com/search?q={title}+{author}` searches for "DearS PEACH‐PIT", which helps with titles that are otherwise hard to find. On Goodreads, `title` is `DearS, Vol. 2` and `series` is `DearS` (so use `title` when you want the volume in the query).
 
 ---
 
