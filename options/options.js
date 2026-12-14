@@ -9,7 +9,6 @@
     const defaultEngineNameInput = document.getElementById("defaultEngineName");
     const defaultEngineUrlInput = document.getElementById("defaultEngineUrl");
     const addDefaultEngineBtn = document.getElementById("addDefaultEngineBtn");
-    const defaultBuilderPreview = document.getElementById("defaultBuilderPreview");
     const defaultEnginesList = document.getElementById("defaultEnginesList");
     const pickFromMenuBtn = document.getElementById("pickFromMenuBtn");
     const menuPickerModal = document.getElementById("menuPickerModal");
@@ -20,7 +19,6 @@
     const customEngineUrlInput = document.getElementById("customEngineUrl");
     const customEngineQueryModeSelect = document.getElementById("customEngineQueryMode");
     const addCustomEngineBtn = document.getElementById("addCustomEngineBtn");
-    const customBuilderPreview = document.getElementById("customBuilderPreview");
     const scrollToAddBtn = document.getElementById("scrollToAddBtn");
     const defaultEnginesSection = document.getElementById("defaultEnginesSection");
     const defaultEnginesHeader = document.getElementById("defaultEnginesHeader");
@@ -35,11 +33,10 @@
     const profileSectionIndicator = document.getElementById("profileSectionIndicator");
     const menuProfileIndicator = document.getElementById("menuProfileIndicator");
     const profileSiteInput = document.getElementById("profileSiteInput");
-    const suffixInput = document.getElementById("suffix");
     const engineSelect = document.getElementById("searchEngine");
     const searchQueryModeSelect = document.getElementById("searchQueryMode");
     const searchTitleModeSelect = document.getElementById("searchTitleModeMAL");
-    const searchPreview = document.getElementById("searchPreview");
+    const searchSourceUrlInput = document.getElementById("searchSourceUrl");
     const saveBtn = document.getElementById("saveBtn");
     const resetBtn = document.getElementById("resetBtn");
     const exportTriggerBtn = document.getElementById("exportTriggerBtn");
@@ -73,6 +70,12 @@
 
     defaultEnginesHeader.addEventListener("click", () => animateToggle(defaultEnginesSection, defaultEnginesBody));
     menuItemsHeader.addEventListener("click", () => animateToggle(menuItemsSection, menuItemsBody));
+    const placeholdersSection = document.getElementById("placeholdersSection");
+    const placeholdersHeader = document.getElementById("placeholdersHeader");
+    const placeholdersBody = document.getElementById("placeholdersBody");
+    if (placeholdersHeader && placeholdersSection && placeholdersBody) {
+        placeholdersHeader.addEventListener("click", () => animateToggle(placeholdersSection, placeholdersBody));
+    }
 
     function showStatus(message, type) {
         status.textContent = message;
@@ -114,18 +117,14 @@
         engineSelect.value = state.searchEngineId;
     }
 
-    function updateSearchPreview() {
+    function updateSearchSource() {
         const selectedEngine = S.getSearchEngineById(state.searchEngineId);
-        const previewUrl = selectedEngine
-            ? S.buildSearchUrl(selectedEngine.url, state.searchQueryMode, state.suffix)
-            : "";
-        searchPreview.textContent = previewUrl ? `Example: ${previewUrl}` : "Example URL will appear here.";
+        if (selectedEngine && searchSourceUrlInput) {
+            searchSourceUrlInput.value = selectedEngine.url || "";
+        }
     }
 
-    function updateBuilderPreview() {
-        defaultBuilderPreview.textContent = `Example: ${S.buildSearchUrl(defaultEngineUrlInput.value || "https://example.com/search?q=", "titleYear", "")}`;
-        customBuilderPreview.textContent = `Example: ${S.buildSearchUrl(customEngineUrlInput.value || "https://example.com/search?q=", customEngineQueryModeSelect.value, "")}`;
-    }
+
 
     function updateTitleBlock(container, item, subtitleText) {
         const titleText = document.createElement("div");
@@ -150,7 +149,8 @@
             ["titleYear", "title+year"],
             ["titleAuthor", "title+author"],
             ["titleStudio", "title+studio"],
-            ["titleBy", "title+by (author or studio)"]
+            ["titleBy", "title+by (author or studio)"],
+            ["series", "series"],
         );
         modes.forEach(([modeValue, label]) => {
             const opt = document.createElement("option");
@@ -272,11 +272,7 @@
         urlInput.type = "text";
         urlInput.value = engine.url;
         urlInput.addEventListener("input", () => { engine.url = urlInput.value; isDirty = true; updateSaveButtonState(); });
-        const help = document.createElement("div");
-        help.className = "help-text";
-        help.textContent = "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio). If no placeholder is present, {query} is appended automatically.";
         urlWrap.appendChild(urlInput);
-        urlWrap.appendChild(help);
         fields.appendChild(nameWrap);
         fields.appendChild(urlWrap);
         card.appendChild(header);
@@ -298,12 +294,6 @@
         title.appendChild(handle);
         title.appendChild(createClickableIcon(item));
         updateTitleBlock(title, item, item.usesSelectedEngine ? "Uses selected default search engine" : item.url);
-        if (item.builtIn) {
-            const badge = document.createElement("span");
-            badge.className = "engine-badge";
-            badge.textContent = "Built-in";
-            title.appendChild(badge);
-        }
         header.appendChild(title);
         header.appendChild(createCardActions("menuItems", index, item, true));
         const fields = document.createElement("div");
@@ -331,7 +321,7 @@
         help.className = "help-text";
         help.textContent = item.usesSelectedEngine
             ? "Currently follows the selected Default Search Engine. Editing this field will detach it and use your custom URL."
-            : "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio). If no placeholder is present, {query} is appended automatically.";
+            : "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio), {series}, {vol}. If no placeholder is present, {query} is appended automatically.";
         urlWrap.appendChild(urlInput);
         urlWrap.appendChild(help);
         fields.appendChild(nameWrap);
@@ -411,11 +401,7 @@
         urlInput.type = "text";
         urlInput.value = item.url;
         urlInput.addEventListener("input", () => { item.url = urlInput.value; isDirty = true; updateSaveButtonState(); });
-        const help = document.createElement("div");
-        help.className = "help-text";
-        help.textContent = "Placeholders: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio). If no placeholder is present, {query} is appended automatically.";
         urlWrap.appendChild(urlInput);
-        urlWrap.appendChild(help);
         fields.appendChild(nameWrap);
         fields.appendChild(queryWrap);
         const malModeWrap = document.createElement("div");
@@ -634,14 +620,12 @@
     function render() {
         updateEngineSelect();
         searchQueryModeSelect.value = state.searchQueryMode;
-        suffixInput.value = state.suffix;
         searchTitleModeSelect.value = state.searchTitleMode || 'original';
         const grMode = document.getElementById("searchTitleModeGR");
         if (grMode) grMode.value = state.searchTitleModeGR || 'edition';
+        updateSearchSource();
         renderDefaultEngines();
         renderMenuItems();
-        updateSearchPreview();
-        updateBuilderPreview();
         updateSaveButtonState();
         renderProfileSelect();
         renderSiteInput();
@@ -811,8 +795,7 @@
             el.addEventListener("click", () => {
                 defaultEngineNameInput.value = item.name;
                 defaultEngineUrlInput.value = url;
-                updateBuilderPreview();
-                menuPickerModal.classList.remove("show");
+                        menuPickerModal.classList.remove("show");
             });
             pickerList.appendChild(el);
         });
@@ -1026,17 +1009,18 @@
             updateSaveButtonState();
             render();
         });
+        if (searchSourceUrlInput) {
+            searchSourceUrlInput.addEventListener("input", () => {
+                const selected = S.getSearchEngineById(state.searchEngineId);
+                if (selected) selected.url = S.ensureQueryPlaceholder(searchSourceUrlInput.value);
+                isDirty = true;
+                updateSaveButtonState();
+            });
+        }
         searchQueryModeSelect.addEventListener("change", () => {
             state.searchQueryMode = searchQueryModeSelect.value;
             isDirty = true;
             updateSaveButtonState();
-            updateSearchPreview();
-        });
-        suffixInput.addEventListener("input", () => {
-            state.suffix = suffixInput.value;
-            isDirty = true;
-            updateSaveButtonState();
-            updateSearchPreview();
         });
         searchTitleModeSelect.addEventListener("change", () => {
             state.searchTitleMode = searchTitleModeSelect.value;
@@ -1056,7 +1040,6 @@
             if (!newId || newId === state.activeProfileId) return;
             const oldProfile = S.getActiveProfile();
             if (oldProfile) {
-                oldProfile.suffix = state.suffix;
                 oldProfile.searchQueryMode = state.searchQueryMode;
                 oldProfile.menuItems = state.menuItems;
                 oldProfile.customEngines = state.customEngines;
@@ -1064,7 +1047,6 @@
             state.activeProfileId = newId;
             const newProfile = S.getActiveProfile();
             if (newProfile) {
-                state.suffix = newProfile.suffix;
                 state.searchQueryMode = newProfile.searchQueryMode;
                 state.menuItems = newProfile.menuItems;
                 state.customEngines = newProfile.customEngines;
@@ -1077,7 +1059,6 @@
             const id = "profile_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
             const newProfile = {
                 id, name: name.trim(), site: "",
-                suffix: S.DEFAULT_SETTINGS.suffix,
                 searchQueryMode: S.DEFAULT_SETTINGS.searchQueryMode,
                 menuItems: state.emptyProfilesByDefault ? [] : [{ id: "menu_search", name: "Search in new tab", url: "__DEFAULT_ENGINE__", queryMode: "titleYear", builtIn: true, usesSelectedEngine: true }],
                 customEngines: []
@@ -1143,9 +1124,6 @@
             renderProfileSelect();
             updateSaveButtonState();
         });
-        defaultEngineUrlInput.addEventListener("input", updateBuilderPreview);
-        customEngineUrlInput.addEventListener("input", updateBuilderPreview);
-        customEngineQueryModeSelect.addEventListener("change", updateBuilderPreview);
         addDefaultEngineBtn.addEventListener("click", () => {
             const name = defaultEngineNameInput.value.trim();
             const url = defaultEngineUrlInput.value.trim();
@@ -1178,13 +1156,11 @@
             document.getElementById("addForm").scrollIntoView({ behavior: "smooth", block: "start" });
         });
         saveBtn.addEventListener("click", async () => {
-            state.suffix = suffixInput.value.trim();
             state.searchEngineId = engineSelect.value;
             state.searchQueryMode = searchQueryModeSelect.value;
             state.searchTitleMode = searchTitleModeSelect.value;
             const profile = S.getActiveProfile();
             if (profile) {
-                profile.suffix = state.suffix;
                 profile.searchQueryMode = state.searchQueryMode;
                 profile.menuItems = state.menuItems;
                 profile.customEngines = state.customEngines;

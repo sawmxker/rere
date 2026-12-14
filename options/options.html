@@ -32,35 +32,28 @@
 
         <div id="tabMain" class="tab-panel active">
         <div class="section">
-            <h2>Search Configuration <span id="profileSectionIndicator" style="font-size:13px;color:#888;font-weight:400;"></span></h2>
-            <div class="section-description">Choose the default engine, how the query is built, and an optional suffix like "watch" or "stream". These settings are per-profile.</div>
-
+            <h2>Search Source <span id="profileSectionIndicator" style="font-size:13px;color:#888;font-weight:400;"></span></h2>
             <div class="form-grid">
                 <div class="form-group">
-                    <label for="searchEngine">Default Search Engine</label>
+                    <label for="searchEngine">Default engine</label>
                     <select id="searchEngine"></select>
                 </div>
-
                 <div class="form-group">
-                    <label for="searchQueryMode">Query Template</label>
+                    <label for="searchQueryMode">Query template</label>
                     <select id="searchQueryMode">
                         <option value="title">title</option>
                         <option value="titleYear">title+year</option>
                         <option value="titleAuthor">title+author</option>
                         <option value="titleStudio">title+studio</option>
                         <option value="titleBy">title+by (author or studio)</option>
+                        <option value="series">series</option>
                     </select>
-                    <div class="help-text">Defines how <span class="help-code">{query}</span> is built. In a search URL you can also use explicit placeholders <span class="help-code">{title}</span>, <span class="help-code">{year}</span>, <span class="help-code">{author}</span>, <span class="help-code">{studio}</span>, and <span class="help-code">{by}</span> (author when available, otherwise studio).</div>
                 </div>
             </div>
-
             <div class="form-group">
-                <label for="suffix">Search Suffix</label>
-                <input type="text" id="suffix" placeholder="watch">
-                <div class="help-text">Optional text added after the selected query template. Example: <span class="help-code">title+year + watch</span> or <span class="help-code">title+author</span>.</div>
+                <label for="searchSourceUrl">Search URL</label>
+                <input type="text" id="searchSourceUrl" placeholder="https://www.goodreads.com/search?q={series}+{vol}+{by}+{year}">
             </div>
-
-            <div id="searchPreview" class="preview"></div>
         </div>
 
         <div class="section" id="defaultEnginesSection">
@@ -83,13 +76,11 @@
 
                         <div class="full-width">
                             <label for="defaultEngineUrl">Search URL</label>
-                            <input type="text" id="defaultEngineUrl" placeholder="https://example.com/search?q=">
-                            <div class="help-text">Examples: <span class="help-code">https://example.com/search?q=</span> or <span class="help-code">https://example.com/search?q={query}</span>.</div>
+                            <input type="text" id="defaultEngineUrl" placeholder="https://example.com/search?q={query}">
                         </div>
                     </div>
 
                     <button type="button" id="addDefaultEngineBtn" class="mini-btn" style="margin-top: 16px;">Add Default Search Engine</button>
-                    <div id="defaultBuilderPreview" class="preview" style="margin-top: 16px;"></div>
                 </div>
 
                 <div id="defaultEnginesList"></div>
@@ -158,30 +149,26 @@
                 <div class="builder-box" id="addForm">
                     <div class="engine-fields">
                         <div>
-                            <label for="customEngineName">Search Engine Name</label>
+                            <label for="customEngineName">Name</label>
                             <input type="text" id="customEngineName" placeholder="e.g. Letterboxd">
                         </div>
-
                         <div>
-                            <label for="customEngineQueryMode">Query Template</label>
+                            <label for="customEngineQueryMode">Query template</label>
                             <select id="customEngineQueryMode">
                                 <option value="title">title</option>
                                 <option value="titleYear">title+year</option>
                                 <option value="titleAuthor">title+author</option>
                                 <option value="titleStudio">title+studio</option>
                                 <option value="titleBy">title+by (author or studio)</option>
+                                <option value="series">series</option>
                             </select>
                         </div>
-
                         <div class="full-width">
                             <label for="customEngineUrl">Search URL</label>
-                            <input type="text" id="customEngineUrl" placeholder="https://example.com/search?q=">
-                            <div class="help-text">Placeholders: <span class="help-code">{query}</span> (template query), <span class="help-code">{title}</span>, <span class="help-code">{year}</span>, <span class="help-code">{author}</span>, <span class="help-code">{studio}</span>, <span class="help-code">{by}</span> (author or studio). If no placeholder is present, <span class="help-code">{query}</span> is appended automatically.</div>
+                            <input type="text" id="customEngineUrl" placeholder="https://example.com/search?q={query}">
                         </div>
                     </div>
-
-                    <button type="button" id="addCustomEngineBtn" class="mini-btn" style="margin-top: 16px;">Add Search Engine</button>
-                    <div id="customBuilderPreview" class="preview" style="margin-top: 16px;"></div>
+                    <button type="button" id="addCustomEngineBtn" class="mini-btn" style="margin-top: 16px;">Add</button>
                 </div>
             </div>
         </div>
@@ -371,6 +358,25 @@
                     </label>
                 </div>
                 <div id="syncStatus" class="help-text" style="margin:4px 16px 0 16px;display:none;"></div>
+            </div>
+        </div>
+
+        <div class="section collapsed" id="placeholdersSection">
+            <div class="section-header collapsible" id="placeholdersHeader">
+                <h2>Placeholders</h2>
+                <span class="collapse-chevron" id="placeholdersChevron"></span>
+            </div>
+            <div class="section-collapse-body" id="placeholdersBody">
+                <table class="placeholders-table">
+                    <tr><td><span class="help-code">{query}</span></td><td>Query from selected template</td></tr>
+                    <tr><td><span class="help-code">{title}</span></td><td>Page title</td></tr>
+                    <tr><td><span class="help-code">{year}</span></td><td>Year</td></tr>
+                    <tr><td><span class="help-code">{author}</span></td><td>Author / director / creator</td></tr>
+                    <tr><td><span class="help-code">{studio}</span></td><td>Studio / company</td></tr>
+                    <tr><td><span class="help-code">{by}</span></td><td>Author, otherwise studio</td></tr>
+                    <tr><td><span class="help-code">{series}</span></td><td>Series (Goodreads)</td></tr>
+                    <tr><td><span class="help-code">{vol}</span></td><td>Volume (Goodreads)</td></tr>
+                </table>
             </div>
         </div>
 

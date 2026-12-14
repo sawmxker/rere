@@ -248,15 +248,12 @@ select:focus {
 .engine-card.dragging { opacity: 0.35; }
 .engine-card.drag-over { border-color: var(--accent-blue); box-shadow: 0 0 0 1px var(--accent-blue); }
 
-.engine-badge {
-    background: rgba(245, 197, 24, 0.15);
-    color: var(--accent);
-    border: 1px solid rgba(245, 197, 24, 0.4);
-    border-radius: 999px;
-    padding: 2px 6px;
-    font-size: 10px;
-    font-weight: 600;
-}
+.engine-badge { display: none; }
+
+.placeholders-table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.placeholders-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.placeholders-table td:first-child { width: 120px; white-space: nowrap; }
+.placeholders-table tr:last-child td { border-bottom: none; }
 
 .engine-actions {
     display: flex;
