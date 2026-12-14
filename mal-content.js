@@ -219,7 +219,7 @@
                 const settings = normalizeSettings(data, matchingId);
                 const selectedEngine = R.getSelectedEngine(settings);
                 const effectiveTitle = settings.searchTitleMode === 'english' && englishTitle ? englishTitle : title;
-                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, { author, studio });
+                const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, { author, studio });
                 window.open(R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, { author, studio }), '_blank');
             } catch (error) {
                 console.error('MAL Search: Error loading settings:', error);
@@ -470,7 +470,7 @@
                         const settings = normalizeSettings(data, matchingId);
                         const selectedEngine = R.getSelectedEngine(settings);
                         const effectiveTitle = settings.searchTitleMode === 'english' && englishTitle ? englishTitle : title;
-                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, settings.suffix, { author, studio });
+                        const query = R.buildQuery(effectiveTitle, year, settings.searchQueryMode, { author, studio });
                         const url = R.buildUrl(selectedEngine.url, query, effectiveTitle, year, settings, settings.searchQueryMode, { author, studio });
                         sendResponse({ url });
                     } else {

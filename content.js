@@ -167,7 +167,7 @@
                 const settings = normalizeSettings(data, matchingId);
                 const selectedEngine = R.getSelectedEngine(settings);
                 const meta = { author, studio };
-                const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix, meta);
+                const query = R.buildQuery(title, year, settings.searchQueryMode, meta);
                 window.open(R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode, meta), '_blank');
             } catch (error) {
                 console.error('Error loading search settings:', error);
@@ -413,7 +413,7 @@
                         const settings = normalizeSettings(data, matchingId);
                         const selectedEngine = R.getSelectedEngine(settings);
                         const meta = { author, studio };
-                        const query = R.buildQuery(title, year, settings.searchQueryMode, settings.suffix, meta);
+                        const query = R.buildQuery(title, year, settings.searchQueryMode, meta);
                         const url = R.buildUrl(selectedEngine.url, query, title, year, settings, settings.searchQueryMode, meta);
                         sendResponse({ url });
                     } else {
