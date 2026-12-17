@@ -214,6 +214,7 @@ function _extractDomains(state) {
             d["_p_" + id] = {
                 id: p.id, name: p.name, site: p.site,
                 suffix: p.suffix, searchEngineId: p.searchEngineId || "",
+                engineUrls: p.engineUrls && typeof p.engineUrls === "object" ? p.engineUrls : {},
                 searchQueryMode: p.searchQueryMode,
                 menuItems: (p.menuItems || []).map(i => ({
                     id: i.id, name: i.name, url: i.url,

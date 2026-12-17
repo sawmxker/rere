@@ -183,6 +183,11 @@
                     return;
                 }
                 state[collectionName] = state[collectionName].filter((entry) => entry.id !== item.id);
+                if (collectionName === "searchEngines") {
+                    Object.values(state.profiles || {}).forEach((profile) => {
+                        if (profile && profile.engineUrls) delete profile.engineUrls[item.id];
+                    });
+                }
                 if (collectionName === "searchEngines" && state.searchEngineId === item.id) {
                     state.searchEngineId = state.searchEngines.find((entry) => entry.id !== item.id)?.id || state.searchEngineId;
                 }
@@ -1423,8 +1428,16 @@
         });
         if (searchSourceUrlInput) {
             searchSourceUrlInput.addEventListener("input", () => {
-                const selected = S.getSearchEngineById(state.searchEngineId);
-                if (selected) selected.url = S.ensureQueryPlaceholder(searchSourceUrlInput.value);
+                const profile = S.getActiveProfile();
+                const engine = state.searchEngines.find((item) => item.id === state.searchEngineId);
+                if (!profile || !engine) return;
+                if (!profile.engineUrls || typeof profile.engineUrls !== "object") profile.engineUrls = {};
+                const value = S.ensureQueryPlaceholder(searchSourceUrlInput.value);
+                if (value && value !== engine.url) {
+                    profile.engineUrls[engine.id] = value;
+                } else {
+                    delete profile.engineUrls[engine.id];
+                }
                 isDirty = true;
                 updateSaveButtonState();
             });
@@ -1463,6 +1476,7 @@
                 id, name: name.trim(), site: "",
                 suffix: "",
                 searchEngineId: state.searchEngineId || S.DEFAULT_SETTINGS.searchEngineId,
+                engineUrls: {},
                 searchQueryMode: S.DEFAULT_SETTINGS.searchQueryMode,
                 menuItems: state.emptyProfilesByDefault ? [] : [{ id: "menu_search", name: "Search in new tab", url: "__DEFAULT_ENGINE__", queryMode: "titleYear", builtIn: true, usesSelectedEngine: true }],
                 customEngines: [],

@@ -581,6 +581,14 @@ window.__RERESHARED__ = (function () {
                 customEngines = Array.isArray(profile.customEngines)
                     ? profile.customEngines.map(normalizeCustomEngine)
                     : customEngines;
+                if (profile.engineUrls && typeof profile.engineUrls === 'object' && !Array.isArray(profile.engineUrls)) {
+                    searchEngines.forEach((engine) => {
+                        const override = profile.engineUrls[engine.id];
+                        if (typeof override === 'string' && override.trim()) {
+                            engine.url = ensureQueryPlaceholder(override.trim());
+                        }
+                    });
+                }
             }
         }
 

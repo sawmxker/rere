@@ -53,6 +53,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             site: "",
             suffix: "",
             searchEngineId: DEFAULT_SETTINGS.searchEngineId,
+            engineUrls: {},
             searchQueryMode: DEFAULT_SETTINGS.searchQueryMode,
             menuItems: [],
             customEngines: [],
@@ -448,6 +449,16 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         };
     }
 
+    function normalizeEngineUrls(raw) {
+        const out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+        Object.keys(raw).forEach((id) => {
+            const value = typeof raw[id] === 'string' ? raw[id].trim() : '';
+            if (id && value) out[id] = ensureQueryPlaceholder(value);
+        });
+        return out;
+    }
+
     function normalizeSettings(raw) {
         const next = createDefaultState();
         const rawSearchEngines = Array.isArray(raw.searchEngines) && raw.searchEngines.length > 0
@@ -480,6 +491,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                     site: normalizeProfileSite(rp.site),
                     suffix: "", 
                     searchEngineId: rp.searchEngineId && typeof rp.searchEngineId === "string" ? rp.searchEngineId : "",
+                    engineUrls: normalizeEngineUrls(rp.engineUrls),
                     searchQueryMode: normalizeQueryMode(rp.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode),
                     menuItems: Array.isArray(rp.menuItems)
                         ? rp.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
@@ -557,7 +569,9 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             const p = state.profiles[id];
             serializedProfiles[id] = {
                 id: p.id, name: p.name, site: normalizeProfileSite(p.site),
-                suffix: "", searchEngineId: p.searchEngineId || "", searchQueryMode: p.searchQueryMode,
+                suffix: "", searchEngineId: p.searchEngineId || "",
+                engineUrls: normalizeEngineUrls(p.engineUrls),
+                searchQueryMode: p.searchQueryMode,
                 menuItems: p.menuItems.map((item) => ({
                     id: item.id, name: item.name.trim(),
                     url: item.usesSelectedEngine ? "__DEFAULT_ENGINE__" : ensureQueryPlaceholder(item.url),
@@ -652,7 +666,16 @@ window.__RERE_OPTIONS_STATE__ = (function () {
 
     function getSearchEngineById(id) {
         const engines = state ? state.searchEngines : _searchEngines;
-        return engines.find((item) => item.id === id) || engines[0];
+        const engine = engines.find((item) => item.id === id) || engines[0];
+        if (!engine) return engine;
+        const profile = getActiveProfile();
+        const override = profile && profile.engineUrls && typeof profile.engineUrls === 'object'
+            ? profile.engineUrls[engine.id]
+            : '';
+        if (typeof override === 'string' && override.trim()) {
+            return { ...engine, url: ensureQueryPlaceholder(override.trim()) };
+        }
+        return engine;
     }
 
     function getActiveProfile() {
@@ -705,6 +728,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         const normalized = {
             site: normalizeProfileSite(profile.site),
             suffix: "",
+            engineUrls: normalizeEngineUrls(profile.engineUrls),
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
                 ? profile.menuItems.map(m => normalizeMenuItem(m, DEFAULT_MENU_ITEMS[0])) : null,
@@ -713,7 +737,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         };
         const needle = JSON.stringify(normalized);
         return Object.values(state.profiles).some(p => {
-            const existing = { site: normalizeProfileSite(p.site), suffix: "", searchQueryMode: p.searchQueryMode, menuItems: p.menuItems, customEngines: p.customEngines };
+            const existing = { site: normalizeProfileSite(p.site), suffix: "", engineUrls: normalizeEngineUrls(p.engineUrls), searchQueryMode: p.searchQueryMode, menuItems: p.menuItems, customEngines: p.customEngines };
             return JSON.stringify(existing) === needle;
         });
     }
@@ -735,6 +759,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             site: normalizeProfileSite(profile.site),
             suffix: "",
             searchEngineId: engineValid ? profile.searchEngineId : "",
+            engineUrls: normalizeEngineUrls(profile.engineUrls),
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
                 ? profile.menuItems.map(m => normalizeMenuItem(m, DEFAULT_MENU_ITEMS[0]))
@@ -779,7 +804,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         replaceUrlPlaceholders, getOriginFromUrl, extractTargetDomainFromQuery,
         getFaviconUrl, extractDomainsFromUrl, isValidHttpUrl,
         normalizeQueryMode, normalizeSearchEngine, normalizeMenuItem, normalizeCustomEngine,
-        normalizeSettings, serializeSettings, moveItem,
+        normalizeEngineUrls, normalizeSettings, serializeSettings, moveItem,
         getSearchEngineById, getActiveProfile, saveCurrentProfileToState, loadProfileIntoState,
         createFallbackIcon, createFaviconElement,
         isProfileDuplicate, addImportedProfile, importData,

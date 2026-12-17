@@ -497,9 +497,18 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
         const imdbMode = item.imdbApiMode || "none";
         const profileEngineValid = profile.searchEngineId &&
             (data.searchEngines || []).some(e => e.id === profile.searchEngineId);
-        const effectiveData = profileEngineValid
-            ? { ...data, searchEngineId: profile.searchEngineId }
-            : data;
+        const profileEngineUrls = profile.engineUrls && typeof profile.engineUrls === "object" ? profile.engineUrls : {};
+        const effectiveEngines = (data.searchEngines || []).map((engine) => {
+            const override = profileEngineUrls[engine.id];
+            return typeof override === "string" && override.trim()
+                ? { ...engine, url: override.trim() }
+                : engine;
+        });
+        const effectiveData = {
+            ...data,
+            searchEngines: effectiveEngines,
+            searchEngineId: profileEngineValid ? profile.searchEngineId : data.searchEngineId
+        };
         const fallbackUrl = resolveUrl(item.url, effectiveData, query);
         const isGrUrl = isGoodreadsUrl(fallbackUrl) &&
             !isGoodreadsBookUrl(fallbackUrl) && !isGoodreadsSeriesUrl(fallbackUrl);
@@ -543,7 +552,21 @@ browser.commands.onCommand.addListener(async (command) => {
       if (selected) {
         const data = await storageGet(null);
         const rawQuery = selected;
-        const url = resolveUrl("__DEFAULT_ENGINE__", data, encodeURIComponent(rawQuery));
+        const activeProfile = data.profiles && data.profiles[data.activeProfileId];
+        const activeUrls = activeProfile && activeProfile.engineUrls && typeof activeProfile.engineUrls === "object"
+            ? activeProfile.engineUrls : {};
+        const quickData = (data.searchEngines || []).some((engine) => activeUrls[engine.id])
+            ? {
+                ...data,
+                searchEngines: data.searchEngines.map((engine) => {
+                    const override = activeUrls[engine.id];
+                    return typeof override === "string" && override.trim()
+                        ? { ...engine, url: override.trim() }
+                        : engine;
+                })
+            }
+            : data;
+        const url = resolveUrl("__DEFAULT_ENGINE__", quickData, encodeURIComponent(rawQuery));
         if (url) browser.tabs.create({ url });
       }
     } catch (e) {
