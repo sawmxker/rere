@@ -633,7 +633,7 @@
         state.titleData = S.normalizeTitleData(state.titleData || {});
         const k = normalizeTitleKey(key);
         if (!k) return null;
-        if (!state.titleData[k]) state.titleData[k] = { engines: [], sources: [], wiki: [], notes: "" };
+        if (!state.titleData[k]) state.titleData[k] = { engines: [], sources: [], wiki: [], notes: "", cover: "" };
         return state.titleData[k];
     }
 
@@ -807,6 +807,17 @@
         entries.forEach(([k, entry]) => {
             const card = document.createElement("div");
             card.className = "data-card";
+            if (entry.cover) {
+                const cover = document.createElement("img");
+                cover.className = "data-card-cover";
+                cover.src = entry.cover;
+                cover.alt = "";
+                cover.referrerPolicy = "no-referrer";
+                cover.onerror = () => cover.remove();
+                card.appendChild(cover);
+            }
+            const body = document.createElement("div");
+            body.className = "data-card-body";
             const top = document.createElement("div");
             top.className = "data-card-top";
             const info = document.createElement("div");
@@ -830,6 +841,12 @@
                 renderPageDataLists(k);
                 pageDataKeyInput.scrollIntoView({ behavior: "smooth", block: "center" });
             };
+            const coverBtn = document.createElement("button");
+            coverBtn.type = "button";
+            coverBtn.className = "mini-btn";
+            coverBtn.textContent = entry.cover ? "cover" : "add cover";
+            coverBtn.title = "Set page cover (optional)";
+            coverBtn.onclick = () => openIconPicker(null, { entry, key: k });
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "mini-btn mini-btn-danger";
@@ -843,10 +860,11 @@
                 renderPageDataLists(pageDataKeyInput.value || "");
             };
             actions.appendChild(openBtn);
+            actions.appendChild(coverBtn);
             actions.appendChild(delBtn);
             top.appendChild(info);
             top.appendChild(actions);
-            card.appendChild(top);
+            body.appendChild(top);
 
             const links = [...(entry.engines || []), ...(entry.sources || [])];
             if (links.length) {
@@ -858,8 +876,9 @@
                     row.textContent = (link.name ? link.name + ': ' : '') + (link.url || '');
                     list.appendChild(row);
                 });
-                card.appendChild(list);
+                body.appendChild(list);
             }
+            card.appendChild(body);
             container.appendChild(card);
         });
     }
@@ -923,10 +942,10 @@
     function renderPageDataLists(key) {
         const k = normalizeTitleKey(key);
         activePageDataKey = k;
+        const entry = k ? ensureTitleEntry(k) : null;
         const keyLabel = document.getElementById("currentPageDataKey");
         if (keyLabel) keyLabel.textContent = k ? displayDataKey(k) : "none";
         if (profileNotesInput) {
-            const entry = k && state.titleData && state.titleData[k] ? state.titleData[k] : null;
             profileNotesInput.value = entry && typeof entry.notes === "string" ? entry.notes : "";
         }
         renderSavedTitleDataList();
@@ -936,7 +955,6 @@
             if (pageSourcesList) pageSourcesList.innerHTML = empty;
             return;
         }
-        const entry = ensureTitleEntry(k);
 
         pageEnginesList._pageEntry = entry;
         pageEnginesList._pageField = "engines";
@@ -1021,6 +1039,7 @@
     // ── Icon Picker ─────────────────────────────────────────────
 
     let iconPickerTarget = null;
+    let iconPickerCover = null;
     const iconPickerModal = document.getElementById("iconPickerModal");
     const iconPickerCloseBtn = document.getElementById("iconPickerCloseBtn");
     const iconUrlInput = document.getElementById("iconUrlInput");
@@ -1080,17 +1099,42 @@
         iconPreviewImg.onerror = () => { iconPreviewImg.style.display = "none"; };
     }
 
-    function openIconPicker(item) {
-        iconPickerTarget = item;
-        iconUrlInput.value = item.iconUrl || "";
+    function setIconPickerHeader(text) {
+        const headerLabel = iconPickerModal.querySelector(".picker-modal-header span");
+        if (headerLabel) headerLabel.textContent = text;
+    }
+
+    function closeIconPicker() {
+        iconPickerModal.classList.remove("show");
+        iconPickerTarget = null;
+        iconPickerCover = null;
+    }
+
+    function openIconPicker(item, coverContext) {
+        iconPickerTarget = item || null;
+        iconPickerCover = coverContext || null;
+        const currentUrl = iconPickerCover
+            ? (iconPickerCover.entry.cover || "")
+            : (item && item.iconUrl ? item.iconUrl : "");
+        iconUrlInput.value = currentUrl;
         iconFileInput.value = "";
-        setIconPreview(item.iconUrl || "");
-        buildSuggestedIcons(item);
+        setIconPreview(currentUrl);
+        if (iconPickerCover) {
+            suggestedIcons.innerHTML = "";
+            noSuggestions.style.display = "block";
+            noSuggestions.textContent = "Optional cover. Paste an image URL or upload a file.";
+            setIconPickerHeader("choose cover");
+            iconPickerRemoveBtn.textContent = "remove cover";
+        } else {
+            buildSuggestedIcons(item);
+            setIconPickerHeader("choose icon");
+            iconPickerRemoveBtn.textContent = "remove icon";
+        }
         iconPickerModal.classList.add("show");
     }
 
-    iconPickerCloseBtn.addEventListener("click", () => { iconPickerModal.classList.remove("show"); iconPickerTarget = null; });
-    iconPickerModal.addEventListener("click", (e) => { if (e.target === iconPickerModal) { iconPickerModal.classList.remove("show"); iconPickerTarget = null; } });
+    iconPickerCloseBtn.addEventListener("click", closeIconPicker);
+    iconPickerModal.addEventListener("click", (e) => { if (e.target === iconPickerModal) closeIconPicker(); });
     iconUrlInput.addEventListener("input", () => { const val = iconUrlInput.value.trim(); setIconPreview(val); });
     iconFileInput.addEventListener("change", () => {
         const file = iconFileInput.files[0];
@@ -1100,18 +1144,34 @@
         reader.readAsDataURL(file);
     });
     iconPickerApplyBtn.addEventListener("click", () => {
+        if (iconPickerCover) {
+            const cover = iconPickerCover;
+            cover.entry.cover = iconUrlInput.value.trim();
+            closeIconPicker();
+            markDirty();
+            renderPageDataLists(cover.key);
+            showStatus("Cover updated", "success");
+            return;
+        }
         if (!iconPickerTarget) return;
         iconPickerTarget.iconUrl = iconUrlInput.value.trim();
-        iconPickerModal.classList.remove("show");
-        iconPickerTarget = null;
+        closeIconPicker();
         render();
         showStatus("Icon updated", "success");
     });
     iconPickerRemoveBtn.addEventListener("click", () => {
+        if (iconPickerCover) {
+            const cover = iconPickerCover;
+            cover.entry.cover = "";
+            closeIconPicker();
+            markDirty();
+            renderPageDataLists(cover.key);
+            showStatus("Cover removed", "success");
+            return;
+        }
         if (!iconPickerTarget) return;
         iconPickerTarget.iconUrl = "";
-        iconPickerModal.classList.remove("show");
-        iconPickerTarget = null;
+        closeIconPicker();
         render();
         showStatus("Icon removed", "success");
     });

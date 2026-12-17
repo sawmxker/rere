@@ -785,7 +785,13 @@ window.__RERESHARED__ = (function () {
                 iconUrl: s.iconUrl || ""
             };
         }).filter(s => s.url);
-        return { engines, sources, wiki: [], notes: typeof raw.notes === 'string' ? raw.notes : '' };
+        return {
+            engines,
+            sources,
+            wiki: [],
+            notes: typeof raw.notes === 'string' ? raw.notes : '',
+            cover: typeof raw.cover === 'string' ? raw.cover.trim() : ''
+        };
     }
 
     function getProfileForData(data, profileId, location) {

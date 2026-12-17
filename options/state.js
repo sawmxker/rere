@@ -182,10 +182,16 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         const sources = (Array.isArray(e.sources) ? e.sources : []).concat(
             (Array.isArray(e.wiki) ? e.wiki : []).map(w => ({ id: w.id, name: w.title || deriveNameFromUrl(w.url) || 'Source', url: w.url || '', iconUrl: '' }))
         ).filter(s => s && s.url);
-        return { engines: e.engines || [], sources, wiki: [], notes: typeof (raw && raw.notes) === 'string' ? raw.notes : '' };
+        return {
+            engines: e.engines || [],
+            sources,
+            wiki: [],
+            notes: typeof (raw && raw.notes) === 'string' ? raw.notes : '',
+            cover: typeof (raw && raw.cover) === 'string' ? raw.cover.trim() : ''
+        };
     }
     function hasTitleDataEntry(v) {
-        return !!((v.engines && v.engines.length) || (v.sources && v.sources.length) || (v.notes && v.notes.trim()));
+        return !!((v.engines && v.engines.length) || (v.sources && v.sources.length) || (v.notes && v.notes.trim()) || (v.cover && v.cover.trim()));
     }
     function serializeTitleDataEntry(v) {
         return {
@@ -198,7 +204,8 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             })),
             sources: (v.sources || []).map(s => ({ id: s.id, name: s.name, url: s.url, iconUrl: s.iconUrl || '' })),
             wiki: [],
-            notes: v.notes || ''
+            notes: v.notes || '',
+            cover: v.cover || ''
         };
     }
     function normalizeTitleData(raw) {
