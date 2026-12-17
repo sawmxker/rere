@@ -128,7 +128,7 @@ window.__RERESHARED__ = (function () {
                 const domainMatch = value.match(/(https?:\/\/)?(www\.)?([a-zA-Z0-9-]+\.[a-zA-Z.]{2,})/);
                 if (domainMatch && domainMatch[3]) {
                     const domain = domainMatch[3].toLowerCase();
-                    const searchDomains = ['google.com', 'duckduckgo.com', 'bing.com', 'yandex.ru', 'yahoo.com'];
+                    const searchDomains = ['google.com', 'duckduckgo.com', 'bing.com'];
                     if (!searchDomains.some(sd => domain.endsWith(sd))) {
                         return domain;
                     }
@@ -321,7 +321,6 @@ window.__RERESHARED__ = (function () {
         const btn = document.createElement('button');
         btn.className = 'rere-icon-btn';
         btn.title = title;
-        const computed = getComputedStyle(document.createElement('div'));
         btn.style.cssText = t.iconBtnStyle || '';
         if (!t.iconBtnStyle) {
             t.iconBtnNormalBg = t.iconBtnNormalBg || 'rgba(255,255,255,0.05)';
@@ -451,7 +450,7 @@ window.__RERESHARED__ = (function () {
         let hasApiItem = false;
 
         function processItem(rawItem) {
-            const mode = rawItem.usesSelectedEngine && rawItem.queryMode === 'configured' ? settings.searchQueryMode : rawItem.queryMode;
+            const mode = rawItem.queryMode === 'configured' ? settings.searchQueryMode : rawItem.queryMode;
             const query = buildQuery(title, year, mode, '', metaInfo);
             const titleQuery = buildQuery(title, year, 'title', '', metaInfo);
             const titleYearQuery = buildQuery(title, year, 'titleYear', '', metaInfo);
@@ -572,6 +571,9 @@ window.__RERESHARED__ = (function () {
                 data.profiles[Object.keys(data.profiles)[0]];
             if (profile) {
                 suffix = '';
+                if (profile.searchEngineId && searchEngines.some((engine) => engine.id === profile.searchEngineId)) {
+                    searchEngineId = profile.searchEngineId;
+                }
                 searchQueryMode = normalizeQueryMode(profile.searchQueryMode, searchQueryMode);
                 menuItems = Array.isArray(profile.menuItems)
                     ? profile.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
@@ -715,6 +717,425 @@ window.__RERESHARED__ = (function () {
         return { overlay, modal, closeBtn, leftPanel, coverContainer, coverImg, glare, shine, profileSelect, rightPanel, header };
     }
 
+    function normalizeTitleKey(title) {
+        return (title || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 200);
+    }
+
+    function deriveNameFromUrl(url) {
+        try {
+            const probe = String(url || '').replace(/\{[^}]*\}/g, 'test');
+            if (!probe || probe === '__DEFAULT_ENGINE__') return '';
+            const parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(probe) ? probe : 'https://' + probe);
+            return parsed.hostname.replace(/^www\./, '').toLowerCase();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function normalizePageKeyLocal(value) {
+        const raw = String(value || '').trim();
+        if (!raw) return '';
+        if (typeof normalizePageKey === 'function') return normalizePageKey(raw);
+        if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+            try {
+                const u = new URL(raw);
+                if (u.hostname && u.hostname.includes('.')) {
+                    return (u.hostname.replace(/^www\./, '') + u.pathname).toLowerCase().replace(/\/+$/, '');
+                }
+            } catch (e) {}
+        }
+        return normalizeTitleKey(raw);
+    }
+
+    function getPageDataKey(location, title) {
+        const loc = location || (typeof window !== "undefined" ? window.location : null);
+        if (loc) {
+            const raw = String(loc.hostname || "") + String(loc.pathname || "");
+            const key = normalizePageKeyLocal(raw);
+            if (key) return key;
+        }
+        const tk = normalizeTitleKey(title);
+        return tk ? "title:" + tk : "";
+    }
+
+    function normalizePageEntryLite(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { engines: [], sources: [], wiki: [], notes: "" };
+        const engines = Array.isArray(raw.engines) ? raw.engines.filter(e => e && typeof e === "object").map(e => {
+            const url = ensureQueryPlaceholder(e.url || "");
+            return {
+                id: e.id || `pengine_${Date.now()}`,
+                name: (e.name || deriveNameFromUrl(url) || "Search Engine").trim(),
+                url,
+                queryMode: normalizeQueryMode(e.queryMode || "titleYear"),
+                iconUrl: e.iconUrl || "",
+                usesSelectedEngine: url === "__DEFAULT_ENGINE__" || Boolean(e.usesSelectedEngine),
+                malApiMode: ['none', 'split', 'always'].includes(e.malApiMode) ? e.malApiMode : 'none',
+                imdbApiMode: ['none', 'split', 'always'].includes(e.imdbApiMode) ? e.imdbApiMode : 'none'
+            };
+        }).filter(e => e.url) : [];
+        const srcRaw = Array.isArray(raw.sources) ? raw.sources : [];
+        const wikiRaw = Array.isArray(raw.wiki) ? raw.wiki : [];
+        // Merge legacy wiki items into sources for display simplicity.
+        const sources = [...srcRaw, ...wikiRaw].filter(s => s && typeof s === "object").map(s => {
+            const url = (s.url || "").trim();
+            return {
+                id: s.id || `source_${Date.now()}`,
+                name: (s.name || s.title || deriveNameFromUrl(url) || "Source").trim(),
+                url,
+                iconUrl: s.iconUrl || ""
+            };
+        }).filter(s => s.url);
+        return { engines, sources, wiki: [], notes: typeof raw.notes === 'string' ? raw.notes : '' };
+    }
+
+    function getProfileForData(data, profileId, location) {
+        const profiles = data && data.profiles && typeof data.profiles === "object" ? data.profiles : {};
+        if (profileId && profiles[profileId]) return profiles[profileId];
+        const matchedId = typeof findProfileIdForPage === "function"
+            ? findProfileIdForPage(profiles, location || (typeof window !== "undefined" ? window.location : null))
+            : null;
+        if (matchedId && profiles[matchedId]) return profiles[matchedId];
+        return profiles[data && data.activeProfileId] || profiles[Object.keys(profiles)[0]] || null;
+    }
+
+    function getTitleData(data, title, location) {
+        const loc = location || (typeof window !== "undefined" ? window.location : null);
+        const all = data && data.titleData && typeof data.titleData === "object" ? data.titleData : {};
+        const pageKey = getPageDataKey(loc, "");
+        const titleKey = normalizeTitleKey(title);
+        const candidates = [pageKey, titleKey, titleKey ? "title:" + titleKey : ""].filter(Boolean);
+        let key = candidates.find(k => all[k]) || pageKey || titleKey;
+        const raw = all[key] || {};
+        const entry = normalizePageEntryLite(raw);
+        const notes = typeof raw.notes === "string" ? raw.notes : "";
+        return { key, pageKey, titleKey, entry, notes, all };
+    }
+
+    function resolvePageLink(item, settings, title, year, meta) {
+        const query = buildQuery(title, year, item.queryMode || "title", "", meta || {});
+        return buildUrl(item.url, query, title, year, settings || {}, item.queryMode || "title", meta || {});
+    }
+
+    function resolveSourceLink(url, title, year, meta) {
+        const m = meta || {};
+        const author = (m.author || '').trim();
+        const studio = (m.studio || '').trim();
+        const by = author || studio;
+        const series = (m.series || '').trim();
+        const vol = (m.vol || '').trim();
+        const target = String(url || '').trim();
+        if (!target) return '';
+        if (!/\{(?:query|title|year|authors?|studios?|by|series|vol(?:ume)?)\}/i.test(target)) return target;
+        const query = buildQuery(title, year, 'title', '', m);
+        return target
+            .replace(/\{query\}/gi, encodeURIComponent(query))
+            .replace(/\{title\}/gi, encodeURIComponent(title || ''))
+            .replace(/\{year\}/gi, encodeURIComponent(year || ''))
+            .replace(/\{authors?\}/gi, encodeURIComponent(author))
+            .replace(/\{studios?\}/gi, encodeURIComponent(studio))
+            .replace(/\{by\}/gi, encodeURIComponent(by))
+            .replace(/\{series\}/gi, encodeURIComponent(series))
+            .replace(/\{vol(?:ume)?\}/gi, encodeURIComponent(vol));
+    }
+
+    function normalizeCompareUrl(url) {
+        return String(url || "")
+            .replace(/\{[^}]*\}/gi, "{x}")
+            .replace(/^https?:\/\//i, "")
+            .replace(/^www\./i, "")
+            .replace(/\/+$/, "")
+            .toLowerCase();
+    }
+
+    function getEngineSuggestions(entry, settings) {
+        const suggestions = [];
+        const known = [
+            ...(settings.searchEngines || []).map(e => ({ name: e.name, url: e.url, target: "searchEngines" })),
+            ...(settings.menuItems || []).map(e => ({ name: e.name, url: e.url, target: "menuItems" })),
+            ...(settings.customEngines || []).map(e => ({ name: e.name, url: e.url, target: "customEngines" }))
+        ];
+        for (const pageEngine of entry.engines || []) {
+            const pageUrl = normalizeCompareUrl(pageEngine.url);
+            for (const knownItem of known) {
+                if (!knownItem.url || !pageUrl) continue;
+                if (normalizeCompareUrl(knownItem.url) !== pageUrl) continue;
+                if (!suggestions.some(s => s.url === pageEngine.url && s.target === knownItem.target)) {
+                    suggestions.push({
+                        name: pageEngine.name,
+                        url: pageEngine.url,
+                        iconUrl: pageEngine.iconUrl || "",
+                        target: knownItem.target,
+                        matchesName: knownItem.name === pageEngine.name,
+                        knownName: knownItem.name
+                    });
+                }
+            }
+        }
+        return suggestions;
+    }
+
+    function ruleMatches(rule, location, title) {
+        if (rule.enabled === false) return false;
+        const site = typeof normalizeSitePattern === "function" ? normalizeSitePattern(rule.site || "") : String(rule.site || "").toLowerCase();
+        const key = getPageDataKey(location);
+        if (site && !(key === site || key.startsWith(site + "/") || (typeof matchesSitePattern === "function" && matchesSitePattern(site, key)))) return false;
+        const pattern = String(rule.titlePattern || "").trim();
+        if (!pattern) return true;
+        try {
+            if (new RegExp(pattern, "i").test(title || "")) return true;
+        } catch (e) {}
+        return String(title || "").toLowerCase().includes(pattern.toLowerCase());
+    }
+
+    function getRuleItems(data, profileId, location, title, year, settings, meta) {
+        const rules = data && Array.isArray(data.rules) ? data.rules : [];
+        return rules.filter(r => ruleMatches(r, location, title)).map(rule => ({
+            id: rule.id,
+            text: rule.name,
+            url: resolvePageLink(rule, settings, title, year, meta),
+            iconUrl: rule.iconUrl || "",
+            isRule: true
+        }));
+    }
+
+    async function addRuleButtons(options) {
+        const container = options.container;
+        if (!container) return [];
+        const location = options.location || (typeof window !== "undefined" ? window.location : null);
+        const data = options.data || await storageGet(null);
+        const profileId = options.profileId || (typeof findProfileIdForPage === "function" ? findProfileIdForPage(data.profiles || {}, location) : null);
+        const settings = options.settings || normalizeSettingsCommon(data, () => profileId || "", {});
+        const items = getRuleItems(data, profileId, location, options.title || "", options.year || "", settings, options.meta || {});
+        const theme = options.theme || {};
+        const added = [];
+        for (const item of items) {
+            const elId = `rere-rule-${item.id}`;
+            if (document.getElementById(elId)) continue;
+            const link = document.createElement("a");
+            link.id = elId;
+            link.href = item.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.title = `reré rule: ${item.text}`;
+            link.textContent = item.text;
+            link.style.cssText = options.style || (
+                "display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:8px 14px;margin:0 0 8px 0;" +
+                "font-size:12px;font-weight:600;text-decoration:none;cursor:pointer;box-sizing:border-box;" +
+                "border:1px solid " + (theme.borderColor || "#888") + ";border-radius:999px;" +
+                "background:" + (theme.ruleBg || theme.bgColor || "#fff") + ";color:" + (theme.ruleColor || theme.textColor || "#333") + ";"
+            );
+            if (item.iconUrl) {
+                const img = document.createElement("img");
+                img.src = item.iconUrl;
+                img.alt = "";
+                img.referrerPolicy = "no-referrer";
+                img.style.cssText = "width:16px;height:16px;object-fit:contain;";
+                link.prepend(img);
+            }
+            container.insertBefore(link, options.insertBefore || null);
+            added.push(link);
+        }
+        return added;
+    }
+
+    function createDataSection(titleText, theme, emptyText) {
+        const section = document.createElement("div");
+        section.style.cssText = "margin-bottom:18px;";
+        const heading = document.createElement("div");
+        heading.textContent = titleText;
+        heading.style.cssText = "font-size:11px;color:" + (theme.mutedColor || "#999") + ";margin-bottom:6px;";
+        section.appendChild(heading);
+        const body = document.createElement("div");
+        body.style.cssText = "display:flex;flex-direction:column;gap:4px;";
+        if (emptyText) {
+            const empty = document.createElement("div");
+            empty.textContent = emptyText;
+            empty.style.cssText = "font-size:12px;color:" + (theme.mutedColor || "#999") + ";";
+            body.appendChild(empty);
+        }
+        section.appendChild(body);
+        return { section, body };
+    }
+
+    function createDataLink(item, theme, closeMenuFn) {
+        const row = document.createElement("a");
+        row.href = item.url;
+        row.target = "_blank";
+        row.rel = "noopener noreferrer";
+        row.style.cssText = "display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:5px;text-decoration:none;color:" + (theme.linkColor || theme.textColor || "#fff") + ";background:" + (theme.iconBtnNormalBg || "rgba(255,255,255,0.04)") + ";font-size:13px;";
+        row.onmouseenter = () => { row.style.background = theme.menuHoverBg || theme.iconBtnHoverBg || "rgba(255,255,255,0.12)"; };
+        row.onmouseleave = () => { row.style.background = theme.iconBtnNormalBg || "rgba(255,255,255,0.04)"; };
+        row.onclick = () => { if (closeMenuFn) closeMenuFn(); };
+        const iconUrl = item.iconUrl || getFaviconUrl(item.url, {});
+        if (iconUrl) {
+            const img = document.createElement("img");
+            img.src = iconUrl;
+            img.alt = "";
+            img.referrerPolicy = "no-referrer";
+            img.style.cssText = "width:16px;height:16px;object-fit:contain;flex-shrink:0;";
+            img.onerror = () => { img.style.display = "none"; };
+            row.appendChild(img);
+        }
+        const text = document.createElement("span");
+        text.textContent = item.text;
+        text.style.cssText = "flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;";
+        row.appendChild(text);
+        if (item.subtitle) {
+            const sub = document.createElement("span");
+            sub.textContent = item.subtitle;
+            sub.style.cssText = "font-size:10px;color:" + (theme.mutedColor || "#999") + ";flex-shrink:0;";
+            row.appendChild(sub);
+        }
+        return row;
+    }
+
+    function hasTitleData(data, title, location) {
+        const page = getTitleData(data || {}, title || "", location);
+        return !!(page.key && ((page.entry.engines && page.entry.engines.length) || (page.entry.sources && page.entry.sources.length) || (page.notes && page.notes.trim())));
+    }
+
+    async function renderDataPanel(container, options) {
+        if (!container) return { hasData: false };
+        const theme = options.theme || {};
+        const location = options.location || (typeof window !== "undefined" ? window.location : null);
+        const title = options.title || "";
+        const year = options.year || "";
+        const meta = options.meta || {};
+        const data = options.data || await storageGet(null);
+        const profileId = options.profileId || (typeof findProfileIdForPage === "function" ? findProfileIdForPage(data.profiles || {}, location) : null);
+        const settings = normalizeSettingsCommon(data, () => profileId || "", {}, (d) => ({
+            malQuickLink: d.malQuickLink,
+            grQuickLink: d.grQuickLink,
+            grSeriesLink: d.grSeriesLink
+        }));
+        const page = getTitleData(data, title, location);
+        const hasData = !!(page.key && ((page.entry.engines && page.entry.engines.length) || (page.entry.sources && page.entry.sources.length) || (page.notes && page.notes.trim())));
+        container.innerHTML = "";
+        container.style.padding = "12px 24px 24px";
+        if (!hasData) {
+            const empty = document.createElement("div");
+            empty.style.cssText = "font-size:12px;color:" + (theme.mutedColor || "#999") + ";";
+            empty.textContent = "no saved data for this page.";
+            container.appendChild(empty);
+            return { hasData: false, key: page.key };
+        }
+        const suggestions = getEngineSuggestions(page.entry, settings);
+
+        if (page.entry.engines.length) {
+            const enginesSection = createDataSection("search links", theme, "");
+            const closeFn = options.closeMenuFn || (() => {});
+            const host = String((location && location.hostname) || "").toLowerCase();
+            const isMalPage = host.includes("myanimelist.net");
+            const apiConfig = isMalPage
+                ? {
+                    apiField: "imdbApiMode",
+                    searchFn: _imdbSearchCached,
+                    malQuickLink: false,
+                    isApiUrl: (url) => (url || "").toLowerCase().includes("imdb.com")
+                }
+                : {
+                    apiField: "malApiMode",
+                    searchFn: _jikanSearchCached,
+                    malQuickLink: false,
+                    isApiUrl: (url) => (url || "").toLowerCase().includes("myanimelist.net")
+                };
+            const pageSettings = { ...settings, menuItems: page.entry.engines, customEngines: [] };
+            const pageMenu = getMenuItems(title, year, profileId || "", pageSettings, apiConfig, meta);
+            const renderSearchItems = (items) => {
+                enginesSection.body.innerHTML = "";
+                items.forEach((item) => {
+                    if (!item || item.isDivider) return;
+                    enginesSection.body.appendChild(createMenuLink(item, closeFn, theme));
+                });
+            };
+            renderSearchItems(pageMenu.items);
+            pageMenu.resolve().then((updated) => renderSearchItems(updated)).catch(() => {});
+            container.appendChild(enginesSection.section);
+        }
+
+        if (page.entry.sources.length) {
+            const sourcesSection = createDataSection("sources", theme, "");
+            for (const source of page.entry.sources) {
+                const url = resolveSourceLink(source.url, title, year, meta);
+                sourcesSection.body.appendChild(createDataLink({ text: source.name, url, iconUrl: source.iconUrl }, theme, options.closeMenuFn));
+            }
+            container.appendChild(sourcesSection.section);
+        }
+
+        if (suggestions.length) {
+            const s = createDataSection("suggestions", theme, "");
+            for (const suggestion of suggestions) {
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 0;font-size:12px;";
+                const label = document.createElement("span");
+                label.textContent = suggestion.matchesName
+                    ? `"${suggestion.name}" is already in your ${suggestion.target}.`
+                    : `"${suggestion.name}" matches "${suggestion.knownName}" in ${suggestion.target}.`;
+                label.style.cssText = "flex:1;color:" + (theme.mutedColor || "#999") + ";";
+                row.appendChild(label);
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.textContent = "add to menu";
+                btn.style.cssText = "font-size:11px;padding:4px 8px;border-radius:4px;border:1px solid " + (theme.borderColor || "#555") + ";background:transparent;color:" + (theme.linkColor || theme.textColor || "#fff") + ";cursor:pointer;";
+                btn.onclick = async () => {
+                    const current = await storageGet(null);
+                    const p = getProfileForData(current, profileId, location);
+                    if (!p) return;
+                    if (!Array.isArray(p.menuItems)) p.menuItems = [];
+                    if (!p.menuItems.some(i => normalizeCompareUrl(i.url) === normalizeCompareUrl(suggestion.url))) {
+                        p.menuItems.push({
+                            id: `menu_${Date.now()}`,
+                            name: suggestion.name,
+                            url: suggestion.url,
+                            queryMode: "titleYear",
+                            usesSelectedEngine: false,
+                            builtIn: false,
+                            iconUrl: suggestion.iconUrl || ""
+                        });
+                        await storageSet(current);
+                        btn.textContent = "added";
+                        btn.disabled = true;
+                    } else {
+                        btn.textContent = "already added";
+                    }
+                };
+                row.appendChild(btn);
+                s.body.appendChild(row);
+            }
+            container.appendChild(s.section);
+        }
+
+        if (page.notes && page.notes.trim()) {
+            const notesSection = createDataSection("notes", theme, "");
+            const notes = document.createElement("div");
+            notes.textContent = page.notes;
+            notes.style.cssText = "font-size:12px;white-space:pre-wrap;line-height:1.5;color:" + (theme.textColor || "#fff") + ";opacity:0.9;";
+            notesSection.body.appendChild(notes);
+            container.appendChild(notesSection.section);
+        }
+
+        const openSettings = document.createElement("button");
+        openSettings.type = "button";
+        openSettings.textContent = "edit page data in settings";
+        openSettings.style.cssText = "font-size:11px;padding:6px 10px;border-radius:4px;border:1px solid " + (theme.borderColor || "#555") + ";background:transparent;color:" + (theme.linkColor || theme.textColor || "#fff") + ";cursor:pointer;margin-top:4px;";
+        openSettings.onclick = () => {
+            const key = page.key || normalizeTitleKey(title);
+            const fallback = () => { try { browser.runtime.openOptionsPage(); } catch (e) {} };
+            try {
+                const p = browser.runtime.sendMessage({ type: "openPageData", key });
+                if (p && typeof p.then === "function") {
+                    p.then((ok) => { if (!ok) fallback(); }).catch(fallback);
+                } else {
+                    fallback();
+                }
+            } catch (e) {
+                fallback();
+            }
+        };
+        container.appendChild(openSettings);
+        return { hasData: true, key: page.key };
+    }
+
     return {
         ensureQueryPlaceholder,
         normalizeQueryMode,
@@ -741,6 +1162,13 @@ window.__RERESHARED__ = (function () {
         getMenuItems,
         normalizeSettingsCommon,
         populateProfileSelect,
-        createModalStructure
+        createModalStructure,
+        getPageDataKey,
+        getEngineSuggestions,
+        hasTitleData,
+        getTitleData,
+        getRuleItems,
+        addRuleButtons,
+        renderDataPanel
     };
 })();

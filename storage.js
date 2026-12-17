@@ -26,6 +26,23 @@ function normalizeSitePattern(pattern) {
     return p.replace(/\/{2,}/g, "/");
 }
 
+function normalizePageKey(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) {
+        try {
+            const u = new URL(raw);
+            if (u.hostname && u.hostname.includes('.')) {
+                return normalizeSitePattern(u.hostname + u.pathname);
+            }
+        } catch {}
+    }
+    if (/^[^\s/?#]+\.[^\s/?#]{2,}(?:[/?#]|$)/i.test(raw)) {
+        return normalizeSitePattern(raw);
+    }
+    return raw.toLowerCase().replace(/\s+/g, ' ').slice(0, 200);
+}
+
 function getPageLocationKey(location) {
     const loc = location || (typeof window !== "undefined" ? window.location : null);
     if (!loc) return "";
@@ -183,7 +200,9 @@ function _extractDomains(state) {
         grSeriesLink: state.grSeriesLink,
         searchTitleMode: state.searchTitleMode,
         searchTitleModeGR: state.searchTitleModeGR,
-        grSubtleBorder: state.grSubtleBorder
+        grSubtleBorder: state.grSubtleBorder,
+        rules: Array.isArray(state.rules) ? state.rules : [],
+        titleData: state.titleData && typeof state.titleData === "object" ? state.titleData : {}
     };
     if (state.searchEngines) {
         d._e = state.searchEngines.map(e => ({
@@ -194,18 +213,22 @@ function _extractDomains(state) {
         for (const [id, p] of Object.entries(state.profiles)) {
             d["_p_" + id] = {
                 id: p.id, name: p.name, site: p.site,
-                suffix: p.suffix, searchQueryMode: p.searchQueryMode,
+                suffix: p.suffix, searchEngineId: p.searchEngineId || "",
+                searchQueryMode: p.searchQueryMode,
                 menuItems: (p.menuItems || []).map(i => ({
                     id: i.id, name: i.name, url: i.url,
                     queryMode: i.queryMode, builtIn: !!i.builtIn,
                     usesSelectedEngine: !!i.usesSelectedEngine,
                     iconUrl: i.iconUrl || "",
-                    malApiMode: i.malApiMode || "none"
+                    malApiMode: i.malApiMode || "none",
+                    imdbApiMode: i.imdbApiMode || "none"
                 })),
                 customEngines: (p.customEngines || []).map(i => ({
                     id: i.id, name: i.name, url: i.url,
                     queryMode: i.queryMode, iconUrl: i.iconUrl || ""
-                }))
+                })),
+                pageData: p.pageData && typeof p.pageData === "object" ? p.pageData : {},
+                notes: typeof p.notes === "string" ? p.notes : ""
             };
         }
     }

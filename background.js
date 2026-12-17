@@ -176,6 +176,18 @@ browser.runtime.onMessage.addListener((msg, sender) => {
             return target;
         })();
     }
+    if (msg.type === "openPageData") {
+        return (async () => {
+            try {
+                const url = browser.runtime.getURL("options/options.html") + "#data=" + encodeURIComponent(msg.key || "");
+                await browser.tabs.create({ url });
+                return true;
+            } catch (e) {
+                try { await browser.runtime.openOptionsPage(); } catch (err) {}
+                return false;
+            }
+        })();
+    }
 });
 
 async function jikanSearchAnime(title) {
@@ -483,7 +495,12 @@ browser.contextMenus.onClicked.addListener((info, tab) => {
         const isImdbUrl = (item.url || "").toLowerCase().includes("imdb.com");
         const malMode = item.malApiMode || "none";
         const imdbMode = item.imdbApiMode || "none";
-        const fallbackUrl = resolveUrl(item.url, data, query);
+        const profileEngineValid = profile.searchEngineId &&
+            (data.searchEngines || []).some(e => e.id === profile.searchEngineId);
+        const effectiveData = profileEngineValid
+            ? { ...data, searchEngineId: profile.searchEngineId }
+            : data;
+        const fallbackUrl = resolveUrl(item.url, effectiveData, query);
         const isGrUrl = isGoodreadsUrl(fallbackUrl) &&
             !isGoodreadsBookUrl(fallbackUrl) && !isGoodreadsSeriesUrl(fallbackUrl);
 

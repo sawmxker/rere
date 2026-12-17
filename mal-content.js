@@ -269,6 +269,7 @@
             } else {
                 leftside.appendChild(btn);
             }
+                return;
         }
     }
 
@@ -342,30 +343,45 @@
             header.appendChild(titleToggleRow);
         }
 
-        const listContainer = document.createElement('div');
-        listContainer.style.padding = '8px 0';
+        const tabRow = document.createElement('div');
+        tabRow.style.cssText = 'display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap;';
+        const baseTabBtn = document.createElement('button');
+        const dataTabBtn = document.createElement('button');
+        const tabBtnStyle = (active) => 'font-size:11px;padding:3px 10px;border-radius:999px;border:1px solid ' + t.borderColor + ';cursor:pointer;background:' + (active ? t.textColor : 'transparent') + ';color:' + (active ? t.bgColor : t.mutedColor) + ';font-weight:600;';
+        baseTabBtn.textContent = 'search';
+        dataTabBtn.textContent = 'data';
+        baseTabBtn.style.cssText = tabBtnStyle(true);
+        dataTabBtn.style.cssText = tabBtnStyle(false);
+        tabRow.appendChild(baseTabBtn);
+        tabRow.appendChild(dataTabBtn);
+        header.appendChild(tabRow);
+
+        const baseContainer = document.createElement('div');
+        baseContainer.style.padding = '8px 0';
+        const dataContainer = document.createElement('div');
+        dataContainer.style.display = 'none';
 
         function renderItemList(items) {
-            listContainer.innerHTML = '';
+            baseContainer.innerHTML = '';
             items.forEach((item, index) => {
                 if (item.isDivider) {
                     const divider = document.createElement('div');
                     divider.style.cssText = 'border-top:1px solid ' + t.borderColor + ';margin:0;width:100%;';
-                    listContainer.appendChild(divider);
+                    baseContainer.appendChild(divider);
                     return;
                 }
-                listContainer.appendChild(R.createMenuLink(item, closeMenu, t));
+                baseContainer.appendChild(R.createMenuLink(item, closeMenu, t));
                 if (index < items.length - 1 && !items[index + 1]?.isDivider) {
                     const divider = document.createElement('div');
                     divider.style.cssText = 'border-top:1px solid ' + t.borderColor + ';margin:0;width:100%;';
-                    listContainer.appendChild(divider);
+                    baseContainer.appendChild(divider);
                 }
             });
         }
 
         async function renderMenuItems(profileId, activeTitle) {
             const ti = activeTitle || title;
-            listContainer.innerHTML = '';
+            baseContainer.innerHTML = '';
             try {
                 const data = await storageGet(null);
                 const settings = normalizeSettings(data, profileId);
@@ -386,16 +402,49 @@
             }
         }
 
-        R.populateProfileSelect(profileSelect, null, null, storageGet, (profileId) => {
-            renderMenuItems(profileId, usingEnglish && englishTitle ? englishTitle : title);
+        async function renderDataTab(profileId) {
+            const ti = usingEnglish && englishTitle ? englishTitle : title;
+            return await R.renderDataPanel(dataContainer, {
+                theme: t,
+                title: ti,
+                year,
+                meta: { author, studio },
+                profileId,
+                closeMenuFn: closeMenu
+            });
+        }
+
+        function showTab(tab) {
+            const isData = tab === 'data';
+            baseContainer.style.display = isData ? 'none' : '';
+            dataContainer.style.display = isData ? '' : 'none';
+            baseTabBtn.style.cssText = tabBtnStyle(!isData);
+            dataTabBtn.style.cssText = tabBtnStyle(isData);
+            if (isData) renderDataTab(profileSelect.value);
+        }
+        baseTabBtn.onclick = () => showTab('base');
+        dataTabBtn.onclick = () => showTab('data');
+        tabRow.style.display = 'none';
+
+        R.populateProfileSelect(profileSelect, null, null, storageGet, async (profileId) => {
+            const ti = usingEnglish && englishTitle ? englishTitle : title;
+            renderMenuItems(profileId, ti);
+            const data = await storageGet(null);
+            const hasData = R.hasTitleData(data, ti, window.location);
+            tabRow.style.display = hasData ? 'flex' : 'none';
+            if (!hasData) showTab('base');
+            else if (dataContainer.style.display !== 'none') renderDataTab(profileId);
         });
 
         profileSelect.addEventListener('change', () => {
-            renderMenuItems(profileSelect.value, usingEnglish && englishTitle ? englishTitle : title);
+            const ti = usingEnglish && englishTitle ? englishTitle : title;
+            renderMenuItems(profileSelect.value, ti);
+            if (dataContainer.style.display !== 'none') renderDataTab(profileSelect.value);
         });
 
         rightPanel.appendChild(header);
-        rightPanel.appendChild(listContainer);
+        rightPanel.appendChild(baseContainer);
+        rightPanel.appendChild(dataContainer);
 
         modal.appendChild(closeBtn);
         modal.appendChild(structure.leftPanel);

@@ -52,9 +52,12 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             name: name || "Default",
             site: "",
             suffix: "",
+            searchEngineId: DEFAULT_SETTINGS.searchEngineId,
             searchQueryMode: DEFAULT_SETTINGS.searchQueryMode,
             menuItems: [],
-            customEngines: []
+            customEngines: [],
+            pageData: {},
+            notes: ""
         };
     }
 
@@ -83,8 +86,162 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             grSeriesLink: true,
             searchTitleMode: "original",
             searchTitleModeGR: "edition",
-            grSubtleBorder: false
+            grSubtleBorder: false,
+            rules: [],
+            titleData: {}
         };
+    }
+
+    function deriveNameFromUrl(url) {
+        try {
+            const probe = String(url || '')
+                .replace(/\{[^}]*\}/g, 'test')
+                .replace(/^__DEFAULT_ENGINE__$/, '');
+            if (!probe) return '';
+            const parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(probe) ? probe : 'https://' + probe);
+            return parsed.hostname.replace(/^www\./, '').toLowerCase();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function normalizeDataKey(value) {
+        if (typeof normalizePageKey === 'function') return normalizePageKey(value);
+        const raw = String(value || '').trim();
+        if (!raw) return '';
+        return raw.toLowerCase().replace(/\s+/g, ' ').slice(0, 200);
+    }
+
+    function normalizeApiMode(mode) {
+        return ['none', 'split', 'always'].includes(mode) ? mode : 'none';
+    }
+
+    function normalizePageDataEntry(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { engines: [], sources: [], wiki: [] };
+        const engines = Array.isArray(raw.engines) ? raw.engines
+            .filter(e => e && typeof e === "object")
+            .map(e => {
+                const url = ensureQueryPlaceholder(e.url || "");
+                return {
+                    id: e.id || makeId("pengine"),
+                    name: (e.name || deriveNameFromUrl(url) || "Search Engine").trim(),
+                    url,
+                    iconUrl: e.iconUrl || "",
+                    queryMode: normalizeQueryMode(e.queryMode || "titleYear", "titleYear"),
+                    usesSelectedEngine: url === "__DEFAULT_ENGINE__" || Boolean(e.usesSelectedEngine),
+                    malApiMode: normalizeApiMode(e.malApiMode),
+                    imdbApiMode: normalizeApiMode(e.imdbApiMode)
+                };
+            })
+            .filter(e => e.url) : [];
+        const sources = Array.isArray(raw.sources) ? raw.sources
+            .filter(s => s && typeof s === "object")
+            .map(s => {
+                const url = (s.url || "").trim();
+                return { id: s.id || makeId("source"), name: (s.name || deriveNameFromUrl(url) || "Source").trim(), url, iconUrl: s.iconUrl || "" };
+            })
+            .filter(s => s.url) : [];
+        const wiki = Array.isArray(raw.wiki) ? raw.wiki
+            .filter(w => w && typeof w === "object")
+            .map(w => ({ id: w.id || makeId("wiki"), title: (w.title || w.name || "Wiki page").trim(), url: (w.url || "").trim(), slug: (w.slug || "").trim(), summary: (w.summary || "").trim() }))
+            .filter(w => w.title) : [];
+        return { engines, sources, wiki };
+    }
+
+    function normalizePageEntry(raw) {
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+        const e = normalizePageDataEntry(raw);
+        if (!e.engines.length && !e.sources.length && !e.wiki.length) return null;
+        return e;
+    }
+
+    function normalizePageData(raw) {
+        const out = {};
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+        Object.keys(raw).forEach((key) => {
+            const entry = normalizePageEntry(raw[key]);
+            if (entry) out[key] = entry;
+        });
+        return out;
+    }
+
+    function serializePageData(raw) {
+        const out = {};
+        Object.entries(normalizePageData(raw)).forEach(([key, entry]) => {
+            out[key] = {
+                engines: entry.engines.map(e => ({ id: e.id, name: e.name, url: e.url, iconUrl: e.iconUrl })),
+                sources: entry.sources.map(s => ({ id: s.id, name: s.name, url: s.url, iconUrl: s.iconUrl })),
+                wiki: entry.wiki.map(w => ({ id: w.id, title: w.title, url: w.url, slug: w.slug, summary: w.summary }))
+            };
+        });
+        return out;
+    }
+
+    function normalizeTitleDataEntry(raw) {
+        const e = normalizePageDataEntry(raw || {});
+        const sources = (Array.isArray(e.sources) ? e.sources : []).concat(
+            (Array.isArray(e.wiki) ? e.wiki : []).map(w => ({ id: w.id, name: w.title || deriveNameFromUrl(w.url) || 'Source', url: w.url || '', iconUrl: '' }))
+        ).filter(s => s && s.url);
+        return { engines: e.engines || [], sources, wiki: [], notes: typeof (raw && raw.notes) === 'string' ? raw.notes : '' };
+    }
+    function hasTitleDataEntry(v) {
+        return !!((v.engines && v.engines.length) || (v.sources && v.sources.length) || (v.notes && v.notes.trim()));
+    }
+    function serializeTitleDataEntry(v) {
+        return {
+            engines: (v.engines || []).map(e => ({
+                id: e.id, name: e.name, url: e.url, iconUrl: e.iconUrl || '',
+                queryMode: normalizeQueryMode(e.queryMode || 'titleYear', 'titleYear'),
+                usesSelectedEngine: Boolean(e.usesSelectedEngine),
+                malApiMode: normalizeApiMode(e.malApiMode),
+                imdbApiMode: normalizeApiMode(e.imdbApiMode)
+            })),
+            sources: (v.sources || []).map(s => ({ id: s.id, name: s.name, url: s.url, iconUrl: s.iconUrl || '' })),
+            wiki: [],
+            notes: v.notes || ''
+        };
+    }
+    function normalizeTitleData(raw) {
+        const out = {};
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+        Object.keys(raw).forEach((k) => {
+            const key = normalizeDataKey(k);
+            if (!key) return;
+            const v = normalizeTitleDataEntry(raw[k]);
+            if (hasTitleDataEntry(v)) out[key] = v;
+        });
+        return out;
+    }
+    function serializeTitleData(map) {
+        const out = {};
+        if (!map || typeof map !== 'object') return out;
+        Object.keys(map).forEach((k) => {
+            const key = normalizeDataKey(k);
+            if (!key) return;
+            const v = normalizeTitleDataEntry(map[k]);
+            if (hasTitleDataEntry(v)) out[key] = serializeTitleDataEntry(v);
+        });
+        return out;
+    }
+
+    function normalizeRule(raw) {
+        if (!raw || typeof raw !== "object") return null;
+        const name = (raw.name || "").trim();
+        const url = (raw.url || "").trim();
+        if (!name || !url) return null;
+        return {
+            id: raw.id || makeId("rule"),
+            name,
+            site: normalizeProfileSite(raw.site || ""),
+            titlePattern: (raw.titlePattern || "").trim(),
+            url,
+            iconUrl: raw.iconUrl || "",
+            enabled: raw.enabled !== false
+        };
+    }
+
+    function normalizeRules(raw) {
+        return Array.isArray(raw) ? raw.map(normalizeRule).filter(Boolean) : [];
     }
 
     function makeId(prefix) {
@@ -128,7 +285,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         }
         const queryText = getQueryText(mode);
         const sampleTitle = "Movie Title";
-        const sampleYear = "2024";
+        const sampleYear = "2009";
         const sampleAuthor = "Author Name";
         const sampleStudio = "Studio Name";
         const sampleSeries = "Book Series";
@@ -181,7 +338,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                 const domainMatch = value.match(/(https?:\/\/)?(www\.)?([a-zA-Z0-9-]+\.[a-zA-Z.]{2,})/);
                 if (domainMatch && domainMatch[3]) {
                     const domain = domainMatch[3].toLowerCase();
-                    const searchDomains = ['google.com', 'duckduckgo.com', 'bing.com', 'yandex.ru', 'yahoo.com'];
+                    const searchDomains = ['google.com', 'duckduckgo.com', 'bing.com'];
                     if (!searchDomains.some(sd => domain.endsWith(sd))) return domain;
                 }
             }
@@ -315,12 +472,15 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                     name: rp.name || id,
                     site: normalizeProfileSite(rp.site),
                     suffix: "", 
+                    searchEngineId: rp.searchEngineId && typeof rp.searchEngineId === "string" ? rp.searchEngineId : "",
                     searchQueryMode: normalizeQueryMode(rp.searchQueryMode, DEFAULT_SETTINGS.searchQueryMode),
                     menuItems: Array.isArray(rp.menuItems)
                         ? rp.menuItems.map((item, index) => normalizeMenuItem(item, DEFAULT_MENU_ITEMS[index] || DEFAULT_MENU_ITEMS[0]))
                         : [],
                     customEngines: Array.isArray(rp.customEngines)
-                        ? rp.customEngines.map(normalizeCustomEngine) : []
+                        ? rp.customEngines.map(normalizeCustomEngine) : [],
+                    pageData: normalizePageData(rp.pageData),
+                    notes: typeof rp.notes === "string" ? rp.notes : ""
                 };
             });
         }
@@ -339,6 +499,8 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                 );
                 profile.customEngines = rawCustomEngines.map(normalizeCustomEngine);
             }
+            profile.pageData = normalizePageData(raw.pageData);
+            profile.notes = typeof raw.notes === "string" ? raw.notes : "";
             next.profiles[DEFAULT_PROFILE_ID] = profile;
         }
         next.activeProfileId = next.profiles[raw.activeProfileId]
@@ -359,9 +521,14 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         if (typeof raw.grSeriesLink === "boolean") next.grSeriesLink = raw.grSeriesLink;
         if (raw.searchTitleMode === "original" || raw.searchTitleMode === "english") next.searchTitleMode = raw.searchTitleMode;
         if (raw.searchTitleModeGR === "edition" || raw.searchTitleModeGR === "original") next.searchTitleModeGR = raw.searchTitleModeGR;
+        next.rules = normalizeRules(raw.rules);
+        next.titleData = normalizeTitleData(raw.titleData);
         const active = next.profiles[next.activeProfileId];
         if (active) {
             next.suffix = "";
+            if (active.searchEngineId && next.searchEngines.some(e => e.id === active.searchEngineId)) {
+                next.searchEngineId = active.searchEngineId;
+            }
             next.searchQueryMode = active.searchQueryMode;
             next.menuItems = active.menuItems;
             next.customEngines = active.customEngines;
@@ -373,6 +540,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         const profile = getActiveProfile();
         if (profile) {
             profile.suffix = "";
+            profile.searchEngineId = state.searchEngineId || "";
             profile.searchQueryMode = state.searchQueryMode;
             profile.menuItems = state.menuItems;
             profile.customEngines = state.customEngines;
@@ -382,7 +550,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             const p = state.profiles[id];
             serializedProfiles[id] = {
                 id: p.id, name: p.name, site: normalizeProfileSite(p.site),
-                suffix: "", searchQueryMode: p.searchQueryMode,
+                suffix: "", searchEngineId: p.searchEngineId || "", searchQueryMode: p.searchQueryMode,
                 menuItems: p.menuItems.map((item) => ({
                     id: item.id, name: item.name.trim(),
                     url: item.usesSelectedEngine ? "__DEFAULT_ENGINE__" : ensureQueryPlaceholder(item.url),
@@ -400,7 +568,9 @@ window.__RERE_OPTIONS_STATE__ = (function () {
                     iconUrl: item.iconUrl || "",
                     malApiMode: item.malApiMode || "none",
                     imdbApiMode: item.imdbApiMode || "none"
-                }))
+                })),
+                pageData: serializePageData(p.pageData),
+                notes: typeof p.notes === "string" ? p.notes : ""
             };
         });
         return {
@@ -448,7 +618,14 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             grSeriesLink: state.grSeriesLink,
             searchTitleMode: state.searchTitleMode,
             searchTitleModeGR: state.searchTitleModeGR,
-            grSubtleBorder: state.grSubtleBorder
+            grSubtleBorder: state.grSubtleBorder,
+            rules: (state.rules || []).map(r => ({
+                id: r.id, name: r.name, site: r.site || "",
+                titlePattern: r.titlePattern || "",
+                url: r.url || "", iconUrl: r.iconUrl || "",
+                enabled: r.enabled !== false
+            })),
+            titleData: serializeTitleData(state.titleData || {})
         };
     }
 
@@ -480,6 +657,7 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         const profile = getActiveProfile();
         if (!profile) return;
         profile.suffix = "";
+        profile.searchEngineId = state.searchEngineId || "";
         profile.searchQueryMode = state.searchQueryMode;
         profile.menuItems = state.menuItems;
         profile.customEngines = state.customEngines;
@@ -488,6 +666,10 @@ window.__RERE_OPTIONS_STATE__ = (function () {
     function loadProfileIntoState(profile) {
         if (!profile) return;
         state.suffix = "";
+        if (profile.searchEngineId && Array.isArray(state.searchEngines) &&
+            state.searchEngines.some(e => e.id === profile.searchEngineId)) {
+            state.searchEngineId = profile.searchEngineId;
+        }
         state.searchQueryMode = profile.searchQueryMode;
         state.menuItems = profile.menuItems;
         state.customEngines = profile.customEngines;
@@ -539,10 +721,13 @@ window.__RERE_OPTIONS_STATE__ = (function () {
             newName = newName + " (" + counter + ")";
         }
         const newId = makeId("imported");
+        const engineValid = profile.searchEngineId && Array.isArray(state.searchEngines) &&
+            state.searchEngines.some(e => e.id === profile.searchEngineId);
         state.profiles[newId] = {
             id: newId, name: newName,
             site: normalizeProfileSite(profile.site),
             suffix: "",
+            searchEngineId: engineValid ? profile.searchEngineId : "",
             searchQueryMode: normalizeQueryMode(profile.searchQueryMode, state.searchQueryMode),
             menuItems: Array.isArray(profile.menuItems)
                 ? profile.menuItems.map(m => normalizeMenuItem(m, DEFAULT_MENU_ITEMS[0]))
@@ -591,6 +776,9 @@ window.__RERE_OPTIONS_STATE__ = (function () {
         getSearchEngineById, getActiveProfile, saveCurrentProfileToState, loadProfileIntoState,
         createFallbackIcon, createFaviconElement,
         isProfileDuplicate, addImportedProfile, importData,
+        normalizePageData, normalizeRule, normalizeRules,
+        normalizeDataKey, deriveNameFromUrl,
+        normalizeTitleData, serializeTitleData,
         initState, get state() { return state; }, set state(s) { state = s; }
     };
 })();
