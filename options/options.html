@@ -2,7 +2,7 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>reré: Quick ReSearching - Settings</title>
+    <title>reré//options</title>
     <link rel="stylesheet" href="options.css">
 </head>
 <body>
@@ -13,29 +13,30 @@
                 <h1>reré: Quick ReSearch</h1>
             </div>
             <div class="profile-header">
-                <label for="profileSelect" class="profile-label">Profile:</label>
+                <label for="profileSelect" class="profile-label">profile:</label>
                 <select id="profileSelect"></select>
-                <button type="button" id="addProfileBtn" class="mini-btn" title="Create new profile" style="font-size:15px;font-weight:700;line-height:1;">+</button>
-                <button type="button" id="editProfileBtn" class="mini-btn" title="Edit profile name" style="font-size:13px;">&#9998;</button>
-                <button type="button" id="deleteProfileBtn" class="mini-btn mini-btn-danger" title="Delete profile" style="font-size:11px;">Delete</button>
+                <button type="button" id="addProfileBtn" class="mini-btn" title="create new profile">add new</button>
+                <button type="button" id="editProfileBtn" class="mini-btn" title="edit profile name">edit</button>
+                <button type="button" id="deleteProfileBtn" class="mini-btn mini-btn-danger" title="delete profile">delete</button>
             </div>
             <div class="profile-site-row">
-                <label for="profileSiteInput" class="profile-label">Site:</label>
-                <input type="text" id="profileSiteInput" placeholder="example.com/path" title="Domain with an optional path, e.g. myanimelist.net/anime or imdb.com/title. Leave empty to keep the profile unbound.">
+                <label for="profileSiteInput" class="profile-label">domain:</label>
+                <input type="text" id="profileSiteInput" placeholder="example.com/path" title="domain with an optional path, e.g. myanimelist.net/anime or imdb.com/title. leave empty to keep the profile unbound.">
             </div>
         </div>
 
         <div class="tab-bar">
             <button type="button" class="tab-btn active" data-tab="main">Main Settings</button>
             <button type="button" class="tab-btn" data-tab="additional">Additional Settings</button>
+            <button type="button" class="tab-btn" data-tab="datawiki">data</button>
         </div>
 
         <div id="tabMain" class="tab-panel active">
         <div class="section">
-            <h2>Search Source <span id="profileSectionIndicator" style="font-size:13px;color:#888;font-weight:400;"></span></h2>
+            <h2>Search Source <span id="profileSectionIndicator" class="indicator"></span></h2>
             <div class="form-grid">
                 <div class="form-group">
-                    <label for="searchEngine">Default engine</label>
+                    <label for="searchEngine">Default engine (for this profile)</label>
                     <select id="searchEngine"></select>
                 </div>
                 <div class="form-group">
@@ -68,8 +69,8 @@
                     <div class="engine-fields">
                         <div>
                             <label for="defaultEngineName">Search Engine Name</label>
-                            <div style="display: flex; gap: 8px;">
-                                <input type="text" id="defaultEngineName" placeholder="e.g. Startpage" style="flex: 1;">
+                            <div class="inline-row">
+                                <input type="text" id="defaultEngineName" placeholder="e.g. Startpage">
                                 <button type="button" id="pickFromMenuBtn" class="mini-btn" title="Pick from menu items">☰</button>
                             </div>
                         </div>
@@ -80,67 +81,20 @@
                         </div>
                     </div>
 
-                    <button type="button" id="addDefaultEngineBtn" class="mini-btn" style="margin-top: 16px;">Add Default Search Engine</button>
+                    <button type="button" id="addDefaultEngineBtn" class="mini-btn">Add Default Search Engine</button>
                 </div>
 
                 <div id="defaultEnginesList"></div>
             </div>
         </div>
 
-        <div id="menuPickerModal" class="picker-modal">
-            <div class="picker-modal-content">
-                <div class="picker-modal-header">
-                    <span>Quick Search Menu Items</span>
-                    <button type="button" id="pickerCloseBtn" class="mini-btn">✕</button>
-                </div>
-                <div id="pickerList" class="picker-list"></div>
-            </div>
-        </div>
-
-        <div id="iconPickerModal" class="picker-modal">
-            <div class="picker-modal-content" style="max-width:460px;">
-                <div class="picker-modal-header">
-                    <span>Choose Icon</span>
-                    <button type="button" id="iconPickerCloseBtn" class="mini-btn">✕</button>
-                </div>
-                <div id="iconPickerBody" style="padding:16px;">
-                    <div style="margin-bottom:16px;text-align:center;">
-                        <div id="iconPreviewWrap" style="width:64px;height:64px;border-radius:12px;margin:0 auto 8px;background:#2a2a2a;display:flex;align-items:center;justify-content:center;overflow:hidden;border:2px solid #444;">
-                            <img id="iconPreviewImg" style="width:48px;height:48px;object-fit:contain;">
-                        </div>
-                    </div>
-
-                    <div style="margin-bottom:12px;">
-                        <label style="font-size:12px;color:#aaa;margin-bottom:6px;display:block;">Suggested from search URL</label>
-                        <div id="suggestedIcons" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
-                        <div id="noSuggestions" style="font-size:12px;color:#666;display:none;padding:8px 0;">No domains found in URL</div>
-                    </div>
-
-                    <div style="margin-bottom:12px;">
-                        <label for="iconUrlInput" style="font-size:12px;color:#aaa;margin-bottom:4px;display:block;">Icon URL</label>
-                        <input type="text" id="iconUrlInput" placeholder="https://example.com/icon.png" style="width:100%;padding:10px 12px;background:#1a1a1a;border:1px solid #444;border-radius:8px;color:#fff;font-size:13px;">
-                    </div>
-
-                    <div style="margin-bottom:16px;">
-                        <label for="iconFileInput" style="font-size:12px;color:#aaa;margin-bottom:4px;display:block;">Upload image</label>
-                        <input type="file" id="iconFileInput" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml" style="font-size:12px;color:#aaa;width:100%;">
-                    </div>
-
-                    <div style="display:flex;gap:8px;justify-content:flex-end;border-top:1px solid #333;padding-top:12px;">
-                        <button type="button" id="iconPickerRemoveBtn" class="mini-btn mini-btn-danger">Remove icon</button>
-                        <button type="button" id="iconPickerApplyBtn" class="mini-btn" style="background:var(--accent);color:#000;border:none;">Apply</button>
-                    </div>
-                </div>
-            </div>
-        </div>
-
         <div class="section" id="menuItemsSection">
             <div class="section-header collapsible" id="menuItemsHeader">
-                <h2>Quick Search Menu Items <span id="menuProfileIndicator" style="font-size:13px;color:#888;font-weight:400;"></span></h2>
+                <h2>Quick Search Menu Items <span id="menuProfileIndicator" class="indicator"></span></h2>
                 <span class="collapse-chevron" id="menuItemsChevron"></span>
             </div>
             <div class="section-collapse-body" id="menuItemsBody">
-                <div class="section-description" style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="section-description split">
                     <span>Quick-search menu entries for the active profile. You can rename, edit URLs, change query template, reorder, or delete any item.</span>
                     <button type="button" id="scrollToAddBtn" class="mini-btn">+ Add</button>
                 </div>
@@ -168,7 +122,7 @@
                             <input type="text" id="customEngineUrl" placeholder="https://example.com/search?q={query}">
                         </div>
                     </div>
-                    <button type="button" id="addCustomEngineBtn" class="mini-btn" style="margin-top: 16px;">Add</button>
+                    <button type="button" id="addCustomEngineBtn" class="mini-btn">Add</button>
                 </div>
             </div>
         </div>
@@ -180,7 +134,7 @@
                 <h2>Additional Settings</h2>
                 <div class="section-description">Tweak global preferences for sites, context menu, and profiles.</div>
 
-                <h3 style="margin:20px 0 12px 0;font-size:15px;color:var(--accent);">General</h3>
+                <h3>General</h3>
 
                 <div class="toggle-row">
                     <div>
@@ -193,7 +147,7 @@
                     </label>
                 </div>
 
-                <h3 style="margin:20px 0 12px 0;font-size:15px;color:var(--accent);">IMDb</h3>
+                <h3>IMDb</h3>
 
                 <div class="toggle-row">
                     <div>
@@ -206,7 +160,7 @@
                     </label>
                 </div>
 
-                <div class="form-group" style="margin-top:8px;">
+                <div class="form-group">
                     <label for="imdbButtonLabelSelect">Button label</label>
                     <select id="imdbButtonLabelSelect">
                         <option value="reresearch">reré:Search</option>
@@ -214,7 +168,7 @@
                     </select>
                 </div>
 
-                <h3 style="margin:20px 0 12px 0;font-size:15px;color:var(--accent);">MyAnimeList</h3>
+                <h3>MyAnimeList</h3>
 
                 <div class="toggle-row">
                     <div>
@@ -227,7 +181,7 @@
                     </label>
                 </div>
 
-                <div class="form-group" style="margin-top:8px;">
+                <div class="form-group">
                     <label for="malButtonLabelSelect">Button label</label>
                     <select id="malButtonLabelSelect">
                         <option value="reresearch">reré: search</option>
@@ -246,7 +200,7 @@
                     </label>
                 </div>
 
-                <div class="form-group" style="margin-top:12px;">
+                <div class="form-group">
                     <label for="searchTitleModeMAL">Title for search (MAL)</label>
                     <select id="searchTitleModeMAL">
                         <option value="original">Original title (romaji)</option>
@@ -255,7 +209,7 @@
                     <div class="help-text">Which title to use when searching from MAL pages. English title often gives better IMDb results.</div>
                 </div>
 
-                <h3 style="margin:20px 0 12px 0;font-size:15px;color:var(--accent);">Goodreads</h3>
+                <h3>Goodreads</h3>
 
                 <div class="toggle-row">
                     <div>
@@ -301,7 +255,7 @@
                     </label>
                 </div>
 
-                <div class="form-group" style="margin-top:12px;">
+                <div class="form-group">
                     <label for="searchTitleModeGR">Title for search (Goodreads)</label>
                     <select id="searchTitleModeGR">
                         <option value="edition">Edition title</option>
@@ -310,7 +264,7 @@
                     <div class="help-text">Which title to use when searching from Goodreads book pages. Edition title is the main displayed title; Original title is the original-language title shown in the details.</div>
                 </div>
 
-                <h3 style="margin:20px 0 12px 0;font-size:15px;color:var(--accent);">Profiles</h3>
+                <h3>Profiles</h3>
 
                 <div class="toggle-row">
                     <div>
@@ -345,7 +299,11 @@
                     </label>
                 </div>
 
-                <h3 style="margin:20px 0 12px 0;font-size:15px;color:var(--accent);">Sync</h3>
+                <h3>Reset</h3>
+                <div class="section-description">Move settings back to defaults. This affects all profiles and settings.</div>
+                <button class="btn btn-secondary" id="resetBtn" type="button">Reset to Defaults</button>
+
+                <h3>Sync</h3>
 
                 <div class="toggle-row">
                     <div>
@@ -358,6 +316,120 @@
                     </label>
                 </div>
                 <div id="syncStatus" class="help-text" style="margin:4px 16px 0 16px;display:none;"></div>
+            </div>
+        </div>
+
+        <div id="tabDatawiki" class="tab-panel">
+            <div class="section">
+                <h2>page data</h2>
+                <div class="section-description">paste the page link (for example <span class="help-code">https://myanimelist.net/manga/107/Chobits</span>). data is global and not tied to profiles. the rere menu shows the <b>data</b> tab only when the current page has saved data.</div>
+                <div class="builder-box">
+                    <div class="engine-fields">
+                        <div class="full-width">
+                            <label for="pageDataKeyInput">page link</label>
+                            <input type="text" id="pageDataKeyInput" placeholder="https://myanimelist.net/manga/107/Chobits">
+                        </div>
+                    </div>
+                    <div class="inline-row">
+                        <button type="button" id="loadPageDataBtn" class="mini-btn">load / create</button>
+                    </div>
+                    <div class="active-page-label">active page: <span id="currentPageDataKey">none</span></div>
+                </div>
+
+                <h3>saved pages</h3>
+                <div id="savedTitleDataList"></div>
+            </div>
+
+            <div class="section">
+                <h2>search links for this page</h2>
+                <div class="section-description">same logic as main search items: query templates, placeholders, icons and API modes, but bound to this page.</div>
+                <div class="builder-box">
+                    <div class="engine-fields">
+                        <div><label for="pageEngineNameInput">name (optional)</label><input type="text" id="pageEngineNameInput" placeholder="auto from link"></div>
+                        <div><label for="pageEngineUrlInput">link / template</label><input type="text" id="pageEngineUrlInput" placeholder="https://rutracker.org/forum/tracker.php?nm={query}"></div>
+                        <div>
+                            <label for="pageEngineQueryMode">query template</label>
+                            <select id="pageEngineQueryMode">
+                                <option value="title">title</option>
+                                <option value="titleYear" selected>title+year</option>
+                                <option value="titleAuthor">title+author</option>
+                                <option value="titleStudio">title+studio</option>
+                                <option value="titleBy">title+by (author or studio)</option>
+                                <option value="series">series</option>
+                                <option value="configured">profile default</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="button" id="addPageEngineBtn" class="mini-btn">add search link</button>
+                </div>
+                <div id="pageEnginesList"></div>
+            </div>
+
+            <div class="section">
+                <h2>sources for this page</h2>
+                <div class="section-description">direct links saved as-is (imdb page, wikipedia, rutracker thread, etc).</div>
+                <div class="builder-box">
+                    <div class="engine-fields">
+                        <div><label for="pageSourceNameInput">name (optional)</label><input type="text" id="pageSourceNameInput" placeholder="auto from link"></div>
+                        <div><label for="pageSourceUrlInput">link</label><input type="text" id="pageSourceUrlInput" placeholder="https://en.wikipedia.org/wiki/Chobits"></div>
+                    </div>
+                    <button type="button" id="addPageSourceBtn" class="mini-btn">add source</button>
+                </div>
+                <div id="pageSourcesList"></div>
+            </div>
+
+            <div class="section">
+                <h2>notes for this page</h2>
+                <div class="section-description">notes are saved with the selected page link.</div>
+                <textarea id="profileNotesInput" class="notes-textarea" placeholder="notes..."></textarea>
+                <button type="button" id="saveNotesBtn" class="mini-btn">save notes in draft</button>
+            </div>
+        </div>
+
+        <div id="menuPickerModal" class="picker-modal">
+            <div class="picker-modal-content">
+                <div class="picker-modal-header">
+                    <span>Quick Search Menu Items</span>
+                    <button type="button" id="pickerCloseBtn" class="mini-btn">✕</button>
+                </div>
+                <div id="pickerList" class="picker-list"></div>
+            </div>
+        </div>
+
+        <div id="iconPickerModal" class="picker-modal">
+            <div class="picker-modal-content icon-picker-content">
+                <div class="picker-modal-header">
+                    <span>choose icon</span>
+                    <button type="button" id="iconPickerCloseBtn" class="mini-btn">✕</button>
+                </div>
+                <div id="iconPickerBody" class="icon-picker-body">
+                    <div class="icon-preview-block">
+                        <div id="iconPreviewWrap" class="icon-preview-wrap">
+                            <img id="iconPreviewImg" class="icon-preview-img" alt="">
+                        </div>
+                    </div>
+
+                    <div class="icon-picker-group">
+                        <label class="field-label">suggested from search url</label>
+                        <div id="suggestedIcons" class="suggested-icons"></div>
+                        <div id="noSuggestions" class="icon-no-suggestions">no domains found in url</div>
+                    </div>
+
+                    <div class="icon-picker-group">
+                        <label for="iconUrlInput" class="field-label">icon url</label>
+                        <input type="text" id="iconUrlInput" placeholder="https://example.com/icon.png">
+                    </div>
+
+                    <div class="icon-picker-group">
+                        <label for="iconFileInput" class="field-label">upload image</label>
+                        <input type="file" id="iconFileInput" class="icon-file-input" accept="image/png,image/jpeg,image/gif,image/webp,image/svg+xml">
+                    </div>
+
+                    <div class="icon-picker-actions">
+                        <button type="button" id="iconPickerRemoveBtn" class="mini-btn mini-btn-danger">remove icon</button>
+                        <button type="button" id="iconPickerApplyBtn" class="mini-btn mini-btn-primary">apply</button>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -382,7 +454,6 @@
 
         <div class="btn-group">
             <div id="status" class="status"></div>
-            <button class="btn btn-secondary" id="resetBtn">Reset Defaults</button>
             <div class="save-group">
                 <button class="btn btn-primary" id="saveBtn">Save Settings</button>
                 <button class="btn-export-trigger" id="exportTriggerBtn" title="Export / Import"></button>

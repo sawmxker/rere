@@ -45,6 +45,15 @@
     const status = document.getElementById("status");
     const syncToggle = document.getElementById("syncEnabledToggle");
     const syncStatus = document.getElementById("syncStatus");
+    const pageDataKeyInput = document.getElementById("pageDataKeyInput");
+    const loadPageDataBtn = document.getElementById("loadPageDataBtn");
+        const pageEnginesList = document.getElementById("pageEnginesList");
+    const pageSourcesList = document.getElementById("pageSourcesList");
+    const pageEngineNameInput = document.getElementById("pageEngineNameInput");
+    const pageEngineUrlInput = document.getElementById("pageEngineUrlInput");
+    const pageSourceNameInput = document.getElementById("pageSourceNameInput");
+    const pageSourceUrlInput = document.getElementById("pageSourceUrlInput");
+                    const profileNotesInput = document.getElementById("profileNotesInput");
 
     function init() {
         S.initState(state);
@@ -90,13 +99,11 @@
         textSpan.textContent = message;
         const acceptBtn = document.createElement('button');
         acceptBtn.textContent = 'Enable';
-        acceptBtn.className = 'mini-btn';
-        acceptBtn.style.cssText = 'margin-left:12px;background:#f5c518;color:#000;border:none;font-weight:700;';
+        acceptBtn.className = 'mini-btn mini-btn-accept';
         acceptBtn.onclick = (e) => { e.stopPropagation(); if (onAccept) onAccept(); status.className = 'status'; };
         const dismissBtn = document.createElement('button');
         dismissBtn.textContent = 'Dismiss';
         dismissBtn.className = 'mini-btn';
-        dismissBtn.style.cssText = 'margin-left:6px;';
         dismissBtn.onclick = (e) => { e.stopPropagation(); status.className = 'status'; };
         status.appendChild(textSpan);
         status.appendChild(acceptBtn);
@@ -163,23 +170,8 @@
     }
 
     function createCardActions(collectionName, index, item, allowDelete = true) {
-        const list = state[collectionName];
         const actions = document.createElement("div");
         actions.className = "engine-actions";
-        const upBtn = document.createElement("button");
-        upBtn.type = "button";
-        upBtn.className = "mini-btn";
-        upBtn.textContent = "Up";
-        upBtn.disabled = index === 0;
-        upBtn.onclick = () => { state[collectionName] = S.moveItem(list, index, -1); render(); };
-        const downBtn = document.createElement("button");
-        downBtn.type = "button";
-        downBtn.className = "mini-btn";
-        downBtn.textContent = "Down";
-        downBtn.disabled = index === list.length - 1;
-        downBtn.onclick = () => { state[collectionName] = S.moveItem(list, index, 1); render(); };
-        actions.appendChild(upBtn);
-        actions.appendChild(downBtn);
         if (allowDelete) {
             const deleteBtn = document.createElement("button");
             deleteBtn.type = "button";
@@ -205,9 +197,7 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.title = "Click to change icon";
-        btn.style.cssText = "background:none;border:none;cursor:pointer;padding:0;border-radius:6px;display:flex;transition:opacity 0.15s;flex-shrink:0;";
-        btn.onmouseenter = () => { btn.style.opacity = "0.7"; };
-        btn.onmouseleave = () => { btn.style.opacity = "1"; };
+        btn.className = "icon-btn";
         if (item.iconUrl) {
             const img = document.createElement("img");
             img.className = "engine-icon";
@@ -248,12 +238,6 @@
         title.appendChild(handle);
         title.appendChild(createClickableIcon(engine));
         updateTitleBlock(title, engine, engine.url);
-        if (engine.builtIn) {
-            const badge = document.createElement("span");
-            badge.className = "engine-badge";
-            badge.textContent = "Built-in";
-            title.appendChild(badge);
-        }
         header.appendChild(title);
         header.appendChild(createCardActions("searchEngines", index, engine, true));
         const fields = document.createElement("div");
@@ -617,6 +601,375 @@
         profileSiteInput.value = profile ? S.normalizeProfileSite(profile.site) : "";
     }
 
+    // ── Page data (global, bound to page link) ─────────────────
+
+    let activePageDataKey = "";
+
+    function markDirty() {
+        isDirty = true;
+        updateSaveButtonState();
+    }
+
+    function normalizeTitleKey(v) {
+        return S.normalizeDataKey ? S.normalizeDataKey(v) : String(v || "").trim().toLowerCase().replace(/\s+/g, " ").slice(0, 200);
+    }
+
+    function deriveNameFromUrl(url) {
+        try {
+            const probe = String(url || '').replace(/\{[^}]*\}/g, 'test');
+            if (!probe || probe === '__DEFAULT_ENGINE__') return '';
+            const parsed = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(probe) ? probe : 'https://' + probe);
+            return parsed.hostname.replace(/^www\./, '').toLowerCase();
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function displayDataKey(key) {
+        return /^[^\s/]+\.[^\s/]+\//.test(key) ? 'https://' + key : key;
+    }
+
+    function ensureTitleEntry(key) {
+        state.titleData = S.normalizeTitleData(state.titleData || {});
+        const k = normalizeTitleKey(key);
+        if (!k) return null;
+        if (!state.titleData[k]) state.titleData[k] = { engines: [], sources: [], wiki: [], notes: "" };
+        return state.titleData[k];
+    }
+
+    function createInput(labelText, value, onChange, placeholder) {
+        const wrap = document.createElement("div");
+        const label = document.createElement("label");
+        label.textContent = labelText;
+        const input = document.createElement("input");
+        input.type = "text";
+        input.value = value || "";
+        if (placeholder) input.placeholder = placeholder;
+        input.addEventListener("input", () => { onChange(input.value); markDirty(); });
+        wrap.appendChild(label);
+        wrap.appendChild(input);
+        return wrap;
+    }
+
+    function createTitleCardActions(entry, field, item, index, k) {
+        const list = entry[field];
+        const actions = document.createElement("div");
+        actions.className = "engine-actions";
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "mini-btn mini-btn-danger";
+        delBtn.textContent = "delete";
+        delBtn.onclick = () => { entry[field] = list.filter(e => e.id !== item.id); markDirty(); renderPageDataLists(k); };
+        actions.appendChild(delBtn);
+        return actions;
+    }
+
+    function createPageEngineCard(engine, entry, index, k) {
+        const card = document.createElement("div");
+        card.className = "engine-card";
+        card.dataset.collection = "engines";
+        card.dataset.index = index;
+        const header = document.createElement("div");
+        header.className = "engine-card-header";
+        const title = document.createElement("div");
+        title.className = "engine-title";
+        const handle = createDragHandle();
+        handle.draggable = true;
+        title.appendChild(handle);
+        title.appendChild(createClickableIcon(engine));
+        updateTitleBlock(title, engine, engine.url);
+        header.appendChild(title);
+        header.appendChild(createTitleCardActions(entry, "engines", engine, index, k));
+
+        const fields = document.createElement("div");
+        fields.className = "engine-fields";
+
+        const nameWrap = document.createElement("div");
+        nameWrap.innerHTML = `<label>name (optional)</label>`;
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.value = engine.name || "";
+        nameInput.placeholder = deriveNameFromUrl(engine.url) || "name";
+        nameInput.addEventListener("input", () => { engine.name = nameInput.value; markDirty(); });
+        nameWrap.appendChild(nameInput);
+
+        const queryWrap = document.createElement("div");
+        queryWrap.innerHTML = `<label>query template</label>`;
+        const querySelect = createQueryModeSelect(engine.queryMode, true);
+        querySelect.addEventListener("change", () => { engine.queryMode = querySelect.value; markDirty(); });
+        queryWrap.appendChild(querySelect);
+
+        const urlWrap = document.createElement("div");
+        urlWrap.className = "full-width";
+        urlWrap.innerHTML = `<label>link / template</label>`;
+        const urlInput = document.createElement("input");
+        urlInput.type = "text";
+        urlInput.value = engine.url || "";
+        urlInput.placeholder = "https://rutracker.org/forum/tracker.php?nm={query}";
+        urlInput.addEventListener("input", () => { engine.url = urlInput.value; updateApiVisibility(); markDirty(); });
+        const help = document.createElement("div");
+        help.className = "help-text";
+        help.textContent = "Same logic as main search items: {query} (template query), {title}, {year}, {author}, {studio}, {by} (author or studio), {series}, {vol}. If no placeholder is present, {query} is appended automatically.";
+        urlWrap.appendChild(urlInput);
+        urlWrap.appendChild(help);
+
+        const malModeWrap = document.createElement("div");
+        malModeWrap.style.cssText = 'display:none;';
+        malModeWrap.innerHTML = `<label>MAL API mode</label>`;
+        const malModeSelect = document.createElement("select");
+        malModeSelect.innerHTML = '<option value="none">Always no (use search)</option><option value="split">Split: search + API link</option><option value="always">Always use API</option>';
+        malModeSelect.value = ["none", "split", "always"].includes(engine.malApiMode) ? engine.malApiMode : "none";
+        malModeSelect.addEventListener("change", () => { engine.malApiMode = malModeSelect.value; markDirty(); });
+        malModeWrap.appendChild(malModeSelect);
+
+        const imdbModeWrap = document.createElement("div");
+        imdbModeWrap.style.cssText = 'display:none;';
+        imdbModeWrap.innerHTML = `<label>IMDb API mode</label>`;
+        const imdbModeSelect = document.createElement("select");
+        imdbModeSelect.innerHTML = '<option value="none">Always no (use search)</option><option value="split">Split: search + API link</option><option value="always">Always use API</option>';
+        imdbModeSelect.value = ["none", "split", "always"].includes(engine.imdbApiMode) ? engine.imdbApiMode : "none";
+        imdbModeSelect.addEventListener("change", () => { engine.imdbApiMode = imdbModeSelect.value; markDirty(); });
+        imdbModeWrap.appendChild(imdbModeSelect);
+
+        function updateApiVisibility() {
+            const u = (engine.url || "").toLowerCase();
+            malModeWrap.style.display = u.includes("myanimelist.net") ? "" : "none";
+            imdbModeWrap.style.display = u.includes("imdb.com") ? "" : "none";
+        }
+        updateApiVisibility();
+
+        fields.appendChild(nameWrap);
+        fields.appendChild(queryWrap);
+        fields.appendChild(malModeWrap);
+        fields.appendChild(imdbModeWrap);
+        fields.appendChild(urlWrap);
+        card.appendChild(header);
+        card.appendChild(fields);
+        return card;
+    }
+
+    function createPageSourceCard(source, entry, index, k) {
+        const card = document.createElement("div");
+        card.className = "engine-card";
+        card.dataset.collection = "sources";
+        card.dataset.index = index;
+        const header = document.createElement("div");
+        header.className = "engine-card-header";
+        const title = document.createElement("div");
+        title.className = "engine-title";
+        const handle = createDragHandle();
+        handle.draggable = true;
+        title.appendChild(handle);
+        title.appendChild(createClickableIcon(source));
+        updateTitleBlock(title, source, source.url);
+        header.appendChild(title);
+        header.appendChild(createTitleCardActions(entry, "sources", source, index, k));
+
+        const fields = document.createElement("div");
+        fields.className = "engine-fields";
+        const nameWrap = document.createElement("div");
+        nameWrap.innerHTML = `<label>name (optional)</label>`;
+        const nameInput = document.createElement("input");
+        nameInput.type = "text";
+        nameInput.value = source.name || "";
+        nameInput.placeholder = deriveNameFromUrl(source.url) || "name";
+        nameInput.addEventListener("input", () => { source.name = nameInput.value; markDirty(); });
+        nameWrap.appendChild(nameInput);
+        const urlWrap = document.createElement("div");
+        urlWrap.className = "full-width";
+        urlWrap.innerHTML = `<label>link</label>`;
+        const urlInput = document.createElement("input");
+        urlInput.type = "text";
+        urlInput.value = source.url || "";
+        urlInput.placeholder = "https://en.wikipedia.org/wiki/Chobits";
+        urlInput.addEventListener("input", () => { source.url = urlInput.value; markDirty(); });
+        const help = document.createElement("div");
+        help.className = "help-text";
+        help.textContent = "Direct link saved as-is. Placeholders like {title}, {year}, {author}, {series} are optional.";
+        urlWrap.appendChild(urlInput);
+        urlWrap.appendChild(help);
+        fields.appendChild(nameWrap);
+        fields.appendChild(urlWrap);
+        card.appendChild(header);
+        card.appendChild(fields);
+        return card;
+    }
+
+    function renderSavedTitleDataList() {
+        const container = document.getElementById("savedTitleDataList");
+        if (!container) return;
+        container.innerHTML = "";
+        const entries = Object.entries(state.titleData || {});
+        if (!entries.length) {
+            container.innerHTML = '<div class="empty-state">no saved pages yet.</div>';
+            return;
+        }
+        entries.forEach(([k, entry]) => {
+            const card = document.createElement("div");
+            card.className = "data-card";
+            const top = document.createElement("div");
+            top.className = "data-card-top";
+            const info = document.createElement("div");
+            info.className = "data-card-info";
+            const keyEl = document.createElement("div");
+            keyEl.className = "data-card-key";
+            keyEl.textContent = displayDataKey(k);
+            const counts = document.createElement("div");
+            counts.className = "data-card-counts";
+            counts.textContent = `search links: ${(entry.engines || []).length} · sources: ${(entry.sources || []).length}${entry.notes && entry.notes.trim() ? ' · notes' : ''}`;
+            info.appendChild(keyEl);
+            info.appendChild(counts);
+            const actions = document.createElement("div");
+            actions.className = "data-card-actions";
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "mini-btn";
+            openBtn.textContent = "open";
+            openBtn.onclick = () => {
+                pageDataKeyInput.value = k;
+                renderPageDataLists(k);
+                pageDataKeyInput.scrollIntoView({ behavior: "smooth", block: "center" });
+            };
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "mini-btn mini-btn-danger";
+            delBtn.textContent = "delete";
+            delBtn.onclick = () => {
+                if (!confirm(`Delete saved data for "${displayDataKey(k)}"?`)) return;
+                delete state.titleData[k];
+                if (activePageDataKey === k) activePageDataKey = "";
+                if (normalizeTitleKey(pageDataKeyInput.value) === k) pageDataKeyInput.value = "";
+                markDirty();
+                renderPageDataLists(pageDataKeyInput.value || "");
+            };
+            actions.appendChild(openBtn);
+            actions.appendChild(delBtn);
+            top.appendChild(info);
+            top.appendChild(actions);
+            card.appendChild(top);
+
+            const links = [...(entry.engines || []), ...(entry.sources || [])];
+            if (links.length) {
+                const list = document.createElement("div");
+                list.className = "data-card-links";
+                links.forEach(link => {
+                    const row = document.createElement("div");
+                    row.className = "data-card-link-row";
+                    row.textContent = (link.name ? link.name + ': ' : '') + (link.url || '');
+                    list.appendChild(row);
+                });
+                card.appendChild(list);
+            }
+            container.appendChild(card);
+        });
+    }
+
+    const pageDragInitialized = new WeakSet();
+
+    function setupPageListDragDrop(container) {
+        if (!container || pageDragInitialized.has(container)) return;
+        pageDragInitialized.add(container);
+        let srcCard = null;
+        const onDragStart = (e) => {
+            const handle = e.target && e.target.closest ? e.target.closest(".drag-handle") : null;
+            if (!handle) { e.preventDefault(); return; }
+            srcCard = handle.closest(".engine-card");
+            if (!srcCard) { e.preventDefault(); return; }
+            srcCard.classList.add("dragging");
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", "");
+        };
+        const onDragOver = (e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            const tgt = e.target && e.target.closest ? e.target.closest(".engine-card") : null;
+            if (!tgt || tgt === srcCard) return;
+            tgt.classList.add("drag-over");
+        };
+        const onDragLeave = (e) => {
+            const tgt = e.target && e.target.closest ? e.target.closest(".engine-card") : null;
+            if (tgt) tgt.classList.remove("drag-over");
+        };
+        const onDrop = (e) => {
+            e.preventDefault();
+            const tgtCard = e.target && e.target.closest ? e.target.closest(".engine-card") : null;
+            if (!tgtCard || !srcCard || tgtCard === srcCard) return;
+            tgtCard.classList.remove("drag-over");
+            const entry = container._pageEntry;
+            const field = container._pageField;
+            const key = container._pageKey;
+            const list = entry && field ? entry[field] : null;
+            if (!Array.isArray(list)) return;
+            const srcIdx = parseInt(srcCard.dataset.index, 10);
+            const tgtIdx = parseInt(tgtCard.dataset.index, 10);
+            if (Number.isNaN(srcIdx) || Number.isNaN(tgtIdx) || srcIdx < 0 || tgtIdx < 0) return;
+            const [moved] = list.splice(srcIdx, 1);
+            if (!moved) return;
+            list.splice(tgtIdx, 0, moved);
+            markDirty();
+            renderPageDataLists(key);
+        };
+        const onDragEnd = () => {
+            container.querySelectorAll(".engine-card").forEach(c => c.classList.remove("dragging", "drag-over"));
+            srcCard = null;
+        };
+        container.addEventListener("dragstart", onDragStart);
+        container.addEventListener("dragover", onDragOver);
+        container.addEventListener("dragleave", onDragLeave);
+        container.addEventListener("drop", onDrop);
+        container.addEventListener("dragend", onDragEnd);
+    }
+
+    function renderPageDataLists(key) {
+        const k = normalizeTitleKey(key);
+        activePageDataKey = k;
+        const keyLabel = document.getElementById("currentPageDataKey");
+        if (keyLabel) keyLabel.textContent = k ? displayDataKey(k) : "none";
+        if (profileNotesInput) {
+            const entry = k && state.titleData && state.titleData[k] ? state.titleData[k] : null;
+            profileNotesInput.value = entry && typeof entry.notes === "string" ? entry.notes : "";
+        }
+        renderSavedTitleDataList();
+        if (!k) {
+            const empty = '<div class="empty-state">paste a page link and press "load / create".</div>';
+            if (pageEnginesList) pageEnginesList.innerHTML = empty;
+            if (pageSourcesList) pageSourcesList.innerHTML = empty;
+            return;
+        }
+        const entry = ensureTitleEntry(k);
+
+        pageEnginesList._pageEntry = entry;
+        pageEnginesList._pageField = "engines";
+        pageEnginesList._pageKey = k;
+        pageEnginesList.innerHTML = "";
+        if (!entry.engines.length) {
+            pageEnginesList.innerHTML = '<div class="empty-state">no search links for this page.</div>';
+        } else {
+            entry.engines.forEach((engine, index) => {
+                pageEnginesList.appendChild(createPageEngineCard(engine, entry, index, k));
+            });
+        }
+        setupPageListDragDrop(pageEnginesList);
+
+        pageSourcesList._pageEntry = entry;
+        pageSourcesList._pageField = "sources";
+        pageSourcesList._pageKey = k;
+        pageSourcesList.innerHTML = "";
+        if (!entry.sources.length) {
+            pageSourcesList.innerHTML = '<div class="empty-state">no sources for this page.</div>';
+        } else {
+            entry.sources.forEach((source, index) => {
+                pageSourcesList.appendChild(createPageSourceCard(source, entry, index, k));
+            });
+        }
+        setupPageListDragDrop(pageSourcesList);
+    }
+
+    function renderDataWiki() {
+        const key = normalizeTitleKey(pageDataKeyInput ? pageDataKeyInput.value : activePageDataKey);
+        renderPageDataLists(key);
+    }
+
     function render() {
         updateEngineSelect();
         searchQueryModeSelect.value = state.searchQueryMode;
@@ -626,6 +979,7 @@
         updateSearchSource();
         renderDefaultEngines();
         renderMenuItems();
+        renderDataWiki();
         updateSaveButtonState();
         renderProfileSelect();
         renderSiteInput();
@@ -702,18 +1056,16 @@
             const btn = document.createElement("button");
             btn.type = "button";
             btn.title = domain;
-            btn.style.cssText = "width:44px;height:44px;border-radius:10px;border:2px solid transparent;background:#2a2a2a;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:4px;transition:border-color 0.15s;overflow:hidden;";
-            btn.onmouseenter = () => { btn.style.borderColor = "#666"; };
-            btn.onmouseleave = () => { btn.style.borderColor = "transparent"; };
+            btn.className = "icon-choice";
             const img = document.createElement("img");
             img.src = faviconUrl;
             img.alt = domain;
-            img.style.cssText = "width:28px;height:28px;object-fit:contain;";
+            img.className = "icon-choice-img";
             img.onerror = () => {
                 img.style.display = "none";
                 const fallback = document.createElement("div");
-                fallback.style.cssText = "width:28px;height:28px;border-radius:6px;background:#3a3a3a;color:#ddd;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;text-transform:uppercase;";
-                fallback.textContent = domain.charAt(0).toUpperCase();
+                fallback.className = "icon-choice-fallback";
+                fallback.textContent = domain.charAt(0);
                 btn.appendChild(fallback);
             };
             btn.appendChild(img);
@@ -1038,19 +1390,9 @@
         profileSelect.addEventListener("change", () => {
             const newId = profileSelect.value;
             if (!newId || newId === state.activeProfileId) return;
-            const oldProfile = S.getActiveProfile();
-            if (oldProfile) {
-                oldProfile.searchQueryMode = state.searchQueryMode;
-                oldProfile.menuItems = state.menuItems;
-                oldProfile.customEngines = state.customEngines;
-            }
+            S.saveCurrentProfileToState();
             state.activeProfileId = newId;
-            const newProfile = S.getActiveProfile();
-            if (newProfile) {
-                state.searchQueryMode = newProfile.searchQueryMode;
-                state.menuItems = newProfile.menuItems;
-                state.customEngines = newProfile.customEngines;
-            }
+            S.loadProfileIntoState(S.getActiveProfile());
             render();
         });
         addProfileBtn.addEventListener("click", () => {
@@ -1059,9 +1401,13 @@
             const id = "profile_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
             const newProfile = {
                 id, name: name.trim(), site: "",
+                suffix: "",
+                searchEngineId: state.searchEngineId || S.DEFAULT_SETTINGS.searchEngineId,
                 searchQueryMode: S.DEFAULT_SETTINGS.searchQueryMode,
                 menuItems: state.emptyProfilesByDefault ? [] : [{ id: "menu_search", name: "Search in new tab", url: "__DEFAULT_ENGINE__", queryMode: "titleYear", builtIn: true, usesSelectedEngine: true }],
-                customEngines: []
+                customEngines: [],
+                pageData: {},
+                notes: ""
             };
             state.profiles[id] = newProfile;
             state.activeProfileId = id;
@@ -1085,8 +1431,8 @@
         editProfileBtn.addEventListener("click", () => {
             const profile = S.getActiveProfile();
             if (!profile) return;
-            const newName = prompt("Edit profile name:", profile.name);
-            if (newName && newName.trim()) { profile.name = newName.trim(); render(); showStatus("Profile renamed", "success"); }
+            const newName = prompt("edit profile name:", profile.name);
+            if (newName && newName.trim()) { profile.name = newName.trim(); render(); showStatus("profile renamed", "success"); }
         });
         let siteBeforeEdit = null;
         profileSiteInput.addEventListener("focus", () => {
@@ -1159,12 +1505,7 @@
             state.searchEngineId = engineSelect.value;
             state.searchQueryMode = searchQueryModeSelect.value;
             state.searchTitleMode = searchTitleModeSelect.value;
-            const profile = S.getActiveProfile();
-            if (profile) {
-                profile.searchQueryMode = state.searchQueryMode;
-                profile.menuItems = state.menuItems;
-                profile.customEngines = state.customEngines;
-            }
+            S.saveCurrentProfileToState();
             const invalidDefault = state.searchEngines.find((item) => !item.name.trim() || !S.isValidHttpUrl(item.url));
             const invalidMenuItem = state.menuItems.find((item) => { if (!item.name.trim()) return true; if (item.usesSelectedEngine) return false; return !S.isValidHttpUrl(item.url); });
             const invalidCustom = state.customEngines.find((item) => !item.name.trim() || !S.isValidHttpUrl(item.url));
@@ -1255,16 +1596,113 @@
             });
         }
 
+        // Page data (global, bound to page link)
+        if (loadPageDataBtn) {
+            loadPageDataBtn.addEventListener("click", () => {
+                const raw = (pageDataKeyInput.value || "").trim();
+                if (!raw) { showStatus("paste a page link first", "error"); return; }
+                const key = normalizeTitleKey(raw);
+                if (!key) { showStatus("paste a page link first", "error"); return; }
+                pageDataKeyInput.value = key;
+                const existed = !!(state.titleData && state.titleData[key]);
+                ensureTitleEntry(key);
+                if (!existed) markDirty();
+                renderPageDataLists(key);
+                showStatus(existed ? "loaded saved page data" : "new page entry ready (draft)", "success");
+            });
+        }
+        const addPageEngineBtn = document.getElementById("addPageEngineBtn");
+        if (addPageEngineBtn) {
+            addPageEngineBtn.addEventListener("click", () => {
+                const key = normalizeTitleKey(pageDataKeyInput.value || activePageDataKey);
+                if (!key) { showStatus("load / create a page link first", "error"); return; }
+                const url = (pageEngineUrlInput.value || "").trim();
+                if (!url) { showStatus("link is required", "error"); return; }
+                const name = (pageEngineNameInput.value || "").trim() || deriveNameFromUrl(url) || "search link";
+                const modeEl = document.getElementById("pageEngineQueryMode");
+                const queryMode = S.normalizeQueryMode(modeEl ? modeEl.value : "titleYear", "titleYear");
+                const entry = ensureTitleEntry(key);
+                entry.engines.push({
+                    id: S.makeId("pengine"), name, url: S.ensureQueryPlaceholder(url),
+                    iconUrl: "", queryMode, usesSelectedEngine: false,
+                    malApiMode: "none", imdbApiMode: "none"
+                });
+                pageEngineNameInput.value = "";
+                pageEngineUrlInput.value = "";
+                markDirty();
+                renderPageDataLists(key);
+                showStatus("search link added to draft", "success");
+            });
+        }
+        const addPageSourceBtn = document.getElementById("addPageSourceBtn");
+        if (addPageSourceBtn) {
+            addPageSourceBtn.addEventListener("click", () => {
+                const key = normalizeTitleKey(pageDataKeyInput.value || activePageDataKey);
+                if (!key) { showStatus("load / create a page link first", "error"); return; }
+                const url = (pageSourceUrlInput.value || "").trim();
+                if (!url) { showStatus("link is required", "error"); return; }
+                const name = (pageSourceNameInput.value || "").trim() || deriveNameFromUrl(url) || "source";
+                const entry = ensureTitleEntry(key);
+                entry.sources.push({ id: S.makeId("source"), name, url, iconUrl: "" });
+                pageSourceNameInput.value = "";
+                pageSourceUrlInput.value = "";
+                markDirty();
+                renderPageDataLists(key);
+                showStatus("source added to draft", "success");
+            });
+        }
+        if (profileNotesInput) {
+            profileNotesInput.addEventListener("input", () => {
+                const key = normalizeTitleKey(pageDataKeyInput.value || activePageDataKey);
+                if (!key) return;
+                const entry = ensureTitleEntry(key);
+                entry.notes = profileNotesInput.value;
+                markDirty();
+            });
+        }
+        const saveNotesBtn = document.getElementById("saveNotesBtn");
+        if (saveNotesBtn) {
+            saveNotesBtn.addEventListener("click", () => {
+                const key = normalizeTitleKey(pageDataKeyInput.value || activePageDataKey);
+                if (!key) { showStatus("load / create a page link first", "error"); return; }
+                const entry = ensureTitleEntry(key);
+                entry.notes = profileNotesInput.value;
+                markDirty();
+                renderPageDataLists(key);
+                showStatus("notes updated in draft. press save settings to persist.", "success");
+            });
+        }
+
+        function activateTab(tabName) {
+            document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+            document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+            const btn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+            if (btn) btn.classList.add("active");
+            const panel = document.getElementById("tab" + tabName.charAt(0).toUpperCase() + tabName.slice(1));
+            if (panel) panel.classList.add("active");
+        }
+
         // Tab switching
         document.querySelectorAll(".tab-btn").forEach(btn => {
-            btn.addEventListener("click", () => {
-                document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-                document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-                btn.classList.add("active");
-                const panel = document.getElementById("tab" + btn.dataset.tab.charAt(0).toUpperCase() + btn.dataset.tab.slice(1));
-                if (panel) panel.classList.add("active");
-            });
+            btn.addEventListener("click", () => activateTab(btn.dataset.tab));
         });
+
+        function applyDataHash() {
+            if (!window.location.hash.startsWith("#data=")) return;
+            let key = "";
+            try { key = decodeURIComponent(window.location.hash.slice("#data=".length)); } catch (e) { key = window.location.hash.slice("#data=".length); }
+            const norm = normalizeTitleKey(key);
+            activateTab("datawiki");
+            if (norm) {
+                pageDataKeyInput.value = norm;
+                ensureTitleEntry(norm);
+                renderPageDataLists(norm);
+                pageDataKeyInput.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+            history.replaceState(null, "", window.location.pathname);
+        }
+        applyDataHash();
+        window.addEventListener("hashchange", applyDataHash);
 
         // Handle hash auto-import on page load
         if (window.location.hash.startsWith("#import=")) {
